@@ -68,6 +68,8 @@ nav.jump a {
   background: var(--panel); border: 2px solid var(--edge); padding: 8px 10px;
 }
 nav.jump a:hover { background: var(--panel-hi); }
+a.jumpbtn { display: inline-block; font-family: 'Press Start 2P', monospace; font-size: 10px; padding: 5px 8px; margin-left: 6px; color: var(--ink); background: var(--panel); border: 2px solid var(--edge); text-decoration: none; vertical-align: middle; }
+a.jumpbtn:hover { background: var(--panel-hi); }
 
 section.block { width: 100%; scroll-margin-top: 20px; }
 section.block > h2 {
