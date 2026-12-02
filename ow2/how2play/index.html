@@ -41,6 +41,7 @@
   .beast-key i, .beast-key b { display: inline-block; width: 12px; height: 12px; margin-right: 8px; background: #3fdc6a; }
   .beast-key b { background: #f5b82e; }
   .beast-key u { display: inline-block; width: 12px; height: 12px; margin-right: 8px; background: rgba(0,0,0,0.35); border: 1px solid rgba(127,220,255,0.35); }
+  .shotimg { width: 100%; height: auto; image-rendering: pixelated; border: 3px solid var(--edge); box-shadow: 4px 4px 0 var(--shadow); display: block; margin: 0 0 16px; }
   .raids img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border: 3px solid var(--edge); box-shadow: 4px 4px 0 var(--shadow); display: block; }
   .tiers { display: flex; gap: 14px; align-items: center; justify-content: center; margin: 10px 0 12px; color: var(--muted); font-size: 22px; }
   .tiers img { width: 48px; height: 48px; image-rendering: pixelated; }
@@ -61,7 +62,7 @@
   <h1 class="h2p-title"><img src="/assets/howtoplay.png" alt="How to play" width="832" height="92"></h1>
 
   <nav class="jump">
-    <a href="#start">START</a><a href="#claiming">CLAIMING</a><a href="#coins">COINS</a><a href="#menachem">MENACHEM</a><a href="#money">MAKING MONEY</a><a href="#cards">MOB CARDS</a><a href="#caps">MOB CAPS</a><a href="#raids">RAID SITES</a><a href="#voice">VOICE CHAT</a><a href="#builders">BUILDERS CLUB</a>
+    <a href="#start">START</a><a href="#claiming">CLAIMING</a><a href="#coins">COINS</a><a href="#menachem">MENACHEM</a><a href="#money">MAKING MONEY</a><a href="#shops">SHOPS</a><a href="#cards">MOB CARDS</a><a href="#caps">MOB CAPS</a><a href="#raids">RAID SITES</a><a href="#voice">VOICE CHAT</a><a href="#builders">BUILDERS CLUB</a>
   </nav>
 
   <section class="block" id="start">
@@ -294,7 +295,25 @@
       </div>
       <div class="panel">
         <h3>SHOP OWNING</h3>
-        <p>Sell mob drops, dirt, cobble and more to Menachem when he visits or on his yacht. Or open your own shop: hold the item, look at a chest and type <code>/shop create &lt;price&gt;</code>.</p>
+        <p>Sell mob drops, dirt, cobble and more to Menachem when he visits or on his yacht. Sneak and right-click him to sell everything he'll buy in one go. Or open your own shop on the market street.</p>
+        <a class="go" href="#shops">PLAYER SHOPS ▸</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="shops">
+    <h2>PLAYER SHOPS</h2>
+    <img class="shotimg" src="/assets/market-street.png" alt="A row of player shops with striped awnings along a stone market street beside a canal" loading="lazy">
+    <div class="grid2">
+      <div class="panel">
+        <h3>WHERE</h3>
+        <p>All player shops live together on the market street, so buyers only have to visit one place.</p>
+        <p>Your shop has to be inside your own claim there. Claim a cube on the street, build your shopfront and stock it.</p>
+      </div>
+      <div class="panel">
+        <h3>HOW</h3>
+        <p>Hold the item you want to sell, look at a chest and type <code>/shop create &lt;price&gt;</code>. Buyers pay in silver and you collect your earnings from the shop.</p>
+        <p>Keep your claim alive. If the claim expires, the shop closes too. Its stock and earnings are handed back to you the next time you join.</p>
       </div>
     </div>
   </section>
