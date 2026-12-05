@@ -433,7 +433,7 @@ fetch('/data/stats.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
     : '<tr><td colspan="2">No claims yet</td></tr>';
 }).catch(() => { document.getElementById('top-land').innerHTML = '<tr><td colspan="2">Unavailable</td></tr>'; });
 </script>
-<script src="/assets/beasts.js?v=3"></script>
+<script src="/assets/beasts.js?v=4"></script>
 <script>fetch('/data/yacht.json', { cache: 'no-store' }).then(r => r.json()).then(d => OW2Beasts(document.getElementById('beasts'), d.caps || {})).catch(() => { document.getElementById('beasts').innerHTML = '<div class="when">Opening soon.</div>'; });</script>
 <script type="module" src="/assets/menachem3d.js"></script>
 </body>
