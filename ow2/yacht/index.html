@@ -73,6 +73,9 @@
   .book-list { overflow-y: auto; font-size: 21px; }
   .mob { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: center; padding: 3px 4px; border-bottom: 1px dashed rgba(91,58,28,0.3); }
   .mob i { width: 12px; height: 12px; background: #2ea043; }
+  .mob.leg i { background: #e0a91b; box-shadow: 0 0 0 2px #8a5a00; }
+  .mob.leg span:nth-child(2) { color: #a86b00; font-weight: bold; }
+  .mob.leg span:nth-child(2)::after { content: ' ★'; }
   .mob.gone { color: #8c8270; }
   .mob.gone i { background: #9a9a9a; }
   .mob .by { font-size: 18px; color: #7a6040; text-align: right; }
@@ -162,14 +165,14 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let book = null;
 (function () {
   const wrap = document.getElementById('book'), list = document.getElementById('book-list'), tabs = document.getElementById('book-tabs');
-  const KINDS = [['ALL', 'All'], ['COW', 'Cows'], ['SHEEP', 'Sheep'], ['PIG', 'Pigs'], ['CHICKEN', 'Chickens'], ['HORSE', 'Horses'], ['CAT', 'Cats'], ['WOLF', 'Wolves'], ['NAUTILUS', 'Nautilus'], ['PARROT', 'Parrots'], ['VILLAGER', 'Villagers']];
+  const KINDS = [['ALL', 'All'], ['LEGEND', 'Legends'], ['COW', 'Cows'], ['SHEEP', 'Sheep'], ['PIG', 'Pigs'], ['CHICKEN', 'Chickens'], ['HORSE', 'Horses'], ['CAT', 'Cats'], ['WOLF', 'Wolves'], ['NAUTILUS', 'Nautilus'], ['PARROT', 'Parrots'], ['VILLAGER', 'Villagers'], ['SQUID', 'Squids'], ['GLOW_SQUID', 'Glow Squids'], ['COD', 'Cod'], ['SALMON', 'Salmon'], ['TROPICAL_FISH', 'Tropical Fish'], ['PUFFERFISH', 'Pufferfish']];
   let kind = 'ALL';
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
   function draw() {
     tabs.innerHTML = KINDS.map(([k, n]) => '<button data-k="' + k + '"' + (k === kind ? ' class="on"' : '') + '>' + n.toUpperCase() + '</button>').join('');
     if (!book) { list.innerHTML = '<div class="mob">The book opens soon.</div>'; return; }
-    const rows = book.filter(m => kind === 'ALL' || m.t === kind).sort((a, b) => (b.alive - a.alive) || a.t.localeCompare(b.t) || a.n - b.n);
-    list.innerHTML = rows.map(m => '<div class="mob' + (m.alive ? '' : ' gone') + '"><i title="' + (m.alive ? 'Alive' : 'Missing') + '"></i><span>' + esc(m.name) + (m.alive ? '' : ' (missing)') + '</span><span class="by">' + (m.owner ? 'Owner: ' + esc(m.owner) + (m.by ? ' - ' : '') : '') + (m.by ? 'clicked by ' + esc(m.by) + ' ' + ago(m.at) : '') + '</span></div>').join('') || '<div class="mob">None yet.</div>';
+    const rows = book.filter(m => kind === 'ALL' || (kind === 'LEGEND' ? m.legend : m.t === kind)).sort((a, b) => (b.alive - a.alive) || (!!b.legend - !!a.legend) || a.t.localeCompare(b.t) || a.n - b.n);
+    list.innerHTML = rows.map(m => '<div class="mob' + (m.alive ? '' : ' gone') + (m.legend ? ' leg' : '') + '"><i title="' + (m.alive ? 'Alive' : 'Missing') + '"></i><span>' + esc(m.name) + (m.alive ? '' : ' (missing)') + '</span><span class="by">' + (m.owner ? 'Owner: ' + esc(m.owner) + (m.by ? ' - ' : '') : '') + (m.by ? 'clicked by ' + esc(m.by) + ' ' + ago(m.at) : '') + '</span></div>').join('') || '<div class="mob">None yet.</div>';
   }
   tabs.addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.k; if (k) { kind = k; draw(); } });
   document.getElementById('book-open').addEventListener('click', () => { wrap.hidden = false; draw(); });
