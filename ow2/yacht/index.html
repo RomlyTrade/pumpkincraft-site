@@ -113,7 +113,11 @@
   .deep.live { background: #2c9fe2; }
   .sea { position: sticky; top: 0; z-index: 1; display: none; width: 100%; height: 100vh; height: 100lvh; margin-bottom: -100vh; margin-bottom: -100lvh; pointer-events: none; }
   .deep.live .sea { display: block; }
-  .deep.live .scene { background: none; pointer-events: none; }
+  .deep.live .scene { background: none; pointer-events: none; height: auto; min-height: 100vh; min-height: 100svh; overflow: visible; display: flex; justify-content: flex-end; align-items: flex-start; }
+  /* the trade list is one long column down the page, no inner scrolling */
+  .deep.live .tr { position: relative; right: auto; top: auto; transform: none; height: auto; min-height: calc(var(--u) * 21); margin: 13vh 4vw 6vh 0; }
+  .deep.live .tr-list { overflow: visible; }
+  .deep.live .tr-bar { display: none; }
   .deep.live .scene .tr { pointer-events: auto; }
   .deep.live .rock { display: none; }
   .dive-gap { height: 0; }
@@ -121,8 +125,8 @@
   .deep.live main { gap: clamp(90px, 24vh, 220px); padding-top: 0; padding-bottom: 45vh; }
   .deep.live .copied { position: absolute; }
   @media (max-width: 700px) {
-    .deep.live .scene { height: 100vh; height: 100svh; }
-    .deep.live .tr { position: absolute; left: 0; right: 0; bottom: 0; }
+    .deep.live .scene { display: block; padding-top: calc(100vh - 72vw); padding-top: calc(100svh - 72vw); }
+    .deep.live .tr { margin: 0; min-height: 72vw; }
   }
   .deep main { z-index: 2; padding-top: 50px; }
   .deep .panel { background: rgba(6, 18, 52, 0.94); }
@@ -332,6 +336,6 @@ let book = null;
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script type="module" src="/assets/yacht-dive.js?v=5"></script>
+<script type="module" src="/assets/yacht-dive.js?v=6"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const deep = document.querySelector('.deep'), cv = document.getElementById('dive');
 const STILL = /[?&]divestill/.test(location.search);   // test hook: no draw loop, frames on request
 
-const A = '/assets/dive/', VER = '?v=5';
+const A = '/assets/dive/', VER = '?v=6';
 const WL = 7.875;                 // water surface: the navy band sits on it
 const FLOOR = -11;                // sand level
 const END = new THREE.Vector3(-74, -6.2, 6);                    // where the camera settles
@@ -886,7 +886,7 @@ async function start() {
     under.userData.specks.material.uniforms.uScale.value = renderer.getPixelRatio() * h / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   function progress() {
-    const r = deep.getBoundingClientRect(), vh = innerHeight, span = top.offsetHeight + vh * 1.1, into = -r.top;
+    const r = deep.getBoundingClientRect(), vh = innerHeight, span = Math.min(top.offsetHeight, vh) + vh * 1.1, into = -r.top;
     return [Math.max(0, Math.min(1, into / span)), Math.max(0, (into - span) / vh), r.top < vh && r.bottom > 0];
   }
   function frame(dt) {
