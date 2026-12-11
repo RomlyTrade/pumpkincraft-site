@@ -117,8 +117,9 @@
   .deep.live .scene .tr { pointer-events: auto; }
   .deep.live .rock { display: none; }
   .dive-gap { height: 0; }
-  .deep.live .dive-gap { height: 85vh; height: 85lvh; }
-  .deep.live main { gap: 72vh; padding-top: 0; padding-bottom: 60vh; }
+  .deep.live .dive-gap { height: 100vh; height: 100lvh; }
+  .deep.live main { gap: clamp(90px, 24vh, 220px); padding-top: 0; padding-bottom: 45vh; }
+  .deep.live .copied { position: absolute; }
   @media (max-width: 700px) {
     .deep.live .scene { height: 100vh; height: 100svh; }
     .deep.live .tr { position: absolute; left: 0; right: 0; bottom: 0; }
@@ -331,6 +332,6 @@ let book = null;
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script type="module" src="/assets/yacht-dive.js?v=4"></script>
+<script type="module" src="/assets/yacht-dive.js?v=5"></script>
 </body>
 </html>

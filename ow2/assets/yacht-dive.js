@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const deep = document.querySelector('.deep'), cv = document.getElementById('dive');
 const STILL = /[?&]divestill/.test(location.search);   // test hook: no draw loop, frames on request
 
-const A = '/assets/dive/', VER = '?v=4';
+const A = '/assets/dive/', VER = '?v=5';
 const WL = 7.875;                 // water surface: the navy band sits on it
 const FLOOR = -11;                // sand level
 const END = new THREE.Vector3(-74, -6.2, 6);                    // where the camera settles
@@ -68,11 +68,14 @@ const NB = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
 const key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
 
 function buildYacht(model, info, solidMat, glassMat) {
-  const T = info.tiles, Q = new Quads(info), G = new Quads(info), solid = new Set(), glass = new Set();
+  const T = info.tiles, Q = new Quads(info), G = new Quads(info), solid = new Set(), glass = new Set(), panes = new Set();
+  // the two dinghies the original build had hanging off the stern are gone on the server
+  const keep = v => !(v[0] < -59 && v[1] < 10);
+  model = { pal: model.pal, cube: model.cube.filter(keep), slab: model.slab.filter(keep), carpet: model.carpet.filter(keep), glass: model.glass.filter(keep) };
   const FLAT = { ladder: 1, iron_bars: 1, iron_trapdoor: 1, acacia_trapdoor: 1 };
   const tint = c => { if (!info.pal[c][1]) return WHITE; const k = C(parseInt(model.pal[c].slice(1), 16)); return [k.r / 0.82, k.g / 0.84, k.b / 0.84]; };
   for (const [x, y, z, c] of model.cube) if (!FLAT[info.pal[c][0]] && Number.isInteger(y)) solid.add(key(Math.floor(x), y, Math.floor(z)));
-  for (const [x, y, z, c] of model.glass) if (info.pal[c][0] !== 'iron_bars') glass.add(key(Math.floor(x), y, Math.floor(z)));
+  for (const [x, y, z, c] of model.glass) (info.pal[c][0] !== 'iron_bars' ? glass : panes).add(key(Math.floor(x), y, Math.floor(z)));
   const hidden = (set, x, y, z) => { let m = 0; for (let k = 0; k < 6; k++) if (set.has(key(x + NB[k][0], y + NB[k][1], z + NB[k][2]))) m |= 1 << k; return m; };
   const flat = (name, x, y, z) => {
     const t = T[name];
@@ -82,9 +85,16 @@ function buildYacht(model, info, solidMat, glassMat) {
       else if (solid.has(key(x - 1, y, z))) Q.plane([[x + e, y, z + 1], [x + e, y, z], [x + e, y + 1, z], [x + e, y + 1, z + 1]], t, 0.8);
       else if (solid.has(key(x, y, z + 1))) Q.plane([[x + 1, y, z + 1 - e], [x, y, z + 1 - e], [x, y + 1, z + 1 - e], [x + 1, y + 1, z + 1 - e]], t, 0.8);
       else Q.plane([[x, y, z + e], [x + 1, y, z + e], [x + 1, y + 1, z + e], [x, y + 1, z + e]], t, 0.8);
-    } else if (name === 'iron_bars') {
-      Q.plane([[x, y, z + 0.5], [x + 1, y, z + 0.5], [x + 1, y + 1, z + 0.5], [x, y + 1, z + 0.5]], t, 0.8);
-      Q.plane([[x + 0.5, y, z], [x + 0.5, y, z + 1], [x + 0.5, y + 1, z + 1], [x + 0.5, y + 1, z]], t, 0.7);
+    } else if (name === 'iron_bars') {   // the model still says iron bars; the server has white stained glass panes there
+      const g = T.white_stained_glass, joins = (dx, dz) => { const k = key(x + dx, y, z + dz); return panes.has(k) || solid.has(k) || glass.has(k); };
+      const arm = (a, b, alongX, shade) => {   // a pane from a to b (0..1) through the middle of the block
+        const v = alongX ? [[x + a, y, z + 0.5], [x + b, y, z + 0.5], [x + b, y + 1, z + 0.5], [x + a, y + 1, z + 0.5]] : [[x + 0.5, y, z + a], [x + 0.5, y, z + b], [x + 0.5, y + 1, z + b], [x + 0.5, y + 1, z + a]];
+        G.quad(v, g, [[a, 0], [b, 0], [b, 1], [a, 1]], WHITE, shade, true);
+      };
+      const w = joins(-1, 0), e = joins(1, 0), n = joins(0, -1), s2 = joins(0, 1), post = 7 / 16;
+      if (w || e) arm(w ? 0 : post, e ? 1 : 1 - post, true, 0.9);
+      if (n || s2) arm(n ? 0 : post, s2 ? 1 : 1 - post, false, 0.8);
+      if (!(w || e || n || s2)) { arm(post, 1 - post, true, 0.9); arm(post, 1 - post, false, 0.8); }
     } else Q.box(x, y, z, x + 1, y + 3 / 16, z + 1, t);
   };
   for (const [x, y, z, c] of model.cube) {
@@ -876,7 +886,7 @@ async function start() {
     under.userData.specks.material.uniforms.uScale.value = renderer.getPixelRatio() * h / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   function progress() {
-    const r = deep.getBoundingClientRect(), vh = innerHeight, span = top.offsetHeight + vh * 1.6, into = -r.top;
+    const r = deep.getBoundingClientRect(), vh = innerHeight, span = top.offsetHeight + vh * 1.1, into = -r.top;
     return [Math.max(0, Math.min(1, into / span)), Math.max(0, (into - span) / vh), r.top < vh && r.bottom > 0];
   }
   function frame(dt) {
