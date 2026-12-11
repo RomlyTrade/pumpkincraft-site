@@ -65,7 +65,9 @@ function captain(t) {
   { const th = part(root, [-2, 12, 0], [-2.1, 0.35, 0]); add(th, 0, 22, -2, 0, -2, 4, 6, 4); add(part(th, [0, 6, 0], [2.35, 0, 0]), 0, 28, -2, 0, -2, 4, 6, 4); }
   const leg = part(root, [2, 12, 0], [-0.9, -0.3, 0]); add(leg, 0, 22, -2, 0, -2, 4, 6, 4, 0, true);
   const shin = part(leg, [0, 6, 0], [0.3, 0, 0]); add(shin, 0, 28, -2, 0, -2, 4, 6, 4, 0, true);
-  return { root, head, ember, emberMat, mouth: cg, shin };
+  const mark = (p, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); p.add(o); return o; };
+  const lens = [mark(head, -2, 5, -4.3), mark(head, 2, 5, -4.3)], chain = mark(body, 0.5, -2.5, -3.4);
+  return { root, head, ember, emberMat, mouth: cg, shin, lens, chain };
 }
 
 // The guest in the hot tub (player model).
@@ -90,8 +92,8 @@ function llama(base, decor) {
     add(part(root, [0, 5, 2], [Math.PI / 2, 0, 0]), 29, 0, -6, -10, -7, 12, 18, 10, g);
     for (const [x, z] of [[-3.5, 6], [3.5, 6], [-3.5, -5], [3.5, -5]]) add(part(root, [x, 10, z]), 29, 29, -2, 0, -2, 4, 14, 4, g);
   }
-  const snout = new THREE.Object3D(); snout.position.set(0, 12, -11); heads[0].add(snout);
-  return { root, heads, snout };
+  const lens = [-2, 2].map(x => { const o = new THREE.Object3D(); o.position.set(x, 14.5, -6.3); heads[0].add(o); return o; });
+  return { root, heads, lens };
 }
 
 // Each character sits in its own 900x1200 frame, placed over the picture where the still image has it.
@@ -109,12 +111,26 @@ async function start() {
     t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; ok(t);
   }, undefined, no));
   const [capT, guestT, llamaT, decorT] = await Promise.all(['/assets/yacht/captain.png', '/assets/yacht/babe.png', '/assets/yacht/llama.png', '/assets/menachem/llama-decor.png'].map(load));
-  await new Promise((ok, no) => { const p = new Image(); p.onload = ok; p.onerror = no; p.src = '/assets/yacht/plate.jpg'; });
+  const lc = document.createElement('canvas'); lc.width = 128; lc.height = 64; const lx = lc.getContext('2d'); lx.drawImage(llamaT.image, 0, 0);
+  const llamaBase = lx.getImageData(0, 0, 128, 64);
+  const llamaC = new THREE.CanvasTexture(lc); llamaC.magFilter = llamaC.minFilter = THREE.NearestFilter; llamaC.colorSpace = THREE.SRGBColorSpace;
+  const SHADES = [[6, 21], [7, 21], [8, 21], [9, 21], [10, 21], [11, 21], [12, 21], [13, 21], [7, 22], [8, 22], [11, 22], [12, 22]];
+  let lastTint = -1;
+  const tintShades = k => {   // 0 = plain black shades, 1 = full mirrored sheen
+    if (Math.abs(k - lastTint) < 0.04) return; lastTint = k;
+    const d = new ImageData(new Uint8ClampedArray(llamaBase.data), 128, 64);
+    SHADES.forEach(([u, v], i) => {
+      const o = (v * 128 + u) * 4, hi = (i % 3 === 0 && v === 21) ? 1 : 0.75;
+      d.data[o] = 15 + k * hi * 150; d.data[o + 1] = 15 + k * hi * 200; d.data[o + 2] = 18 + k * hi * 237;
+    });
+    lx.putImageData(d, 0, 0); llamaC.needsUpdate = true;
+  };
+  await new Promise((ok, no) => { const p = new Image(); p.onload = ok; p.onerror = no; p.src = '/assets/yacht/plate.jpg?v=2'; });
 
   const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, alpha: true });
   renderer.setClearColor(0, 0); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false;
 
-  const cap = captain(capT), gst = guest(guestT), wet = guest(guestT, { color: 0xa8dcff, opacity: 0.38, depthWrite: false }), lam = llama(llamaT, decorT);
+  const cap = captain(capT), gst = guest(guestT), wet = guest(guestT, { color: 0xa8dcff, opacity: 0.38, depthWrite: false }), lam = llama(llamaC, decorT);
   const box = (x, y, H, bx, by, bh) => { const s = H / bh; return [x - bx * s, y - by * s, 900 * s, 1200 * s]; };
   const S = {
     cap: stage(cap.root, 0.7, 20, -6, 280, box(250, 470, 330, 369, 420, 358)),
@@ -133,7 +149,7 @@ async function start() {
     f = cw / W0;
   }
   addEventListener('resize', size); size();
-  img.src = '/assets/yacht/plate.jpg';
+  img.src = '/assets/yacht/plate.jpg?v=2';
   rock.classList.add('live');
 
   const v = new THREE.Vector3();
@@ -153,10 +169,21 @@ async function start() {
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ease = (a, b, k) => a + (b - a) * k;
   const look = { yaw: -0.2, pitch: 0.05, ty: -0.2, tp: 0.05, next: 2 };
-  let puff = { at: rnd(4, 8), t: -1 }, sneeze = { at: rnd(6, 12), t: -1 }, splash = { at: rnd(5, 10), t: -1 };
+  let puff = { at: rnd(4, 8), t: -1 }, splash = { at: rnd(5, 10), t: -1 };
+  const scan = { yaw: 0, target: 0.5, side: 1, next: 2 };
   const smoke = [], drops = [], rings = [];
   let lastSmoke = 0, lastRing = 0, prev = performance.now() / 1000;
 
+  function sparkle(x, y, k, size) {
+    const r = size * (0.6 + 0.4 * k);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 0.9);
+    g.addColorStop(0, 'rgba(255,255,255,' + (0.85 * k).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,255,230,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.fillStyle = 'rgba(255,255,255,' + k.toFixed(3) + ')';
+    const w = Math.max(1.5, r * 0.12);
+    ctx.fillRect(x - r, y - w / 2, r * 2, w); ctx.fillRect(x - w / 2, y - r, w, r * 2);
+    ctx.fillRect(x - w, y - w, w * 2, w * 2);
+  }
   function frame(ms) {
     const t = ms / 1000, dt = Math.min(0.05, t - prev); prev = t;
 
@@ -174,12 +201,12 @@ async function start() {
     if (puff.t >= 0) {
       const p = t - puff.t;
       if (p < 1.2) { glow = 1 + p; cap.head.rotation.x -= 0.12 * Math.sin(p / 1.2 * Math.PI); }
-      else if (p < 1.25) { const [mx, my] = screen(cap.mouth, S.cap); for (let i = 0; i < 9; i++) smoke.push({ x: mx + rnd(-4, 10), y: my + rnd(-4, 6), vx: rnd(10, 40), vy: rnd(-30, -10), r: rnd(5, 10), g: rnd(0.9, 1.6), a: 0.8, life: rnd(3, 5), age: 0 }); }
+      else if (p < 1.25) { const [mx, my] = screen(cap.mouth, S.cap); for (let i = 0; i < 9; i++) smoke.push({ x: mx + rnd(-4, 10), y: my + rnd(-4, 6), vx: rnd(-25, 10), vy: rnd(-30, -10), r: rnd(5, 10), g: rnd(0.9, 1.6), a: 0.6, life: rnd(3, 5), age: 0 }); }
       else if (p > 1.3) { puff = { at: t + rnd(8, 16), t: -1 }; }
     }
     cap.emberMat.emissive.setRGB(Math.min(1, glow), 0.23 * glow, 0);
     const [ex, ey] = screen(cap.ember, S.cap);
-    if (t - lastSmoke > 0.28) { lastSmoke = t; smoke.push({ x: ex + 2, y: ey - 4, vx: rnd(6, 16), vy: rnd(-34, -24), r: 3.5, g: rnd(1.6, 2.4), a: 0.9, life: rnd(4.5, 6.5), age: 0 }); }
+    if (t - lastSmoke > 0.28) { lastSmoke = t; smoke.push({ x: ex + 2, y: ey - 4, vx: rnd(-12, -3), vy: rnd(-34, -24), r: 3.5, g: rnd(1.6, 2.4), a: 0.6, life: rnd(4.5, 6.5), age: 0 }); }
 
     // the guest sways her arms; now and then she splashes
     let ra = 0.55 + 0.14 * Math.sin(t * 1.3), rx = -0.5 + 0.12 * Math.sin(t * 0.8);
@@ -202,22 +229,12 @@ async function start() {
     }
     if (t - lastRing > 1.7) { lastRing = t; rings.push({ age: 0, big: 0 }); }
 
-    // the llama sneezes
-    let hx = 0.03 * Math.sin(t * 0.7);
-    if (t > sneeze.at && sneeze.t < 0) sneeze.t = t;
-    if (sneeze.t >= 0) {
-      const p = t - sneeze.t;
-      if (p < 0.7) hx = -0.32 * Math.sin(p / 0.7 * Math.PI / 2);
-      else if (p < 0.85) hx = ease(-0.32, 0.3, (p - 0.7) / 0.15);
-      else if (p < 1.4) hx = 0.3 * (1 - (p - 0.85) / 0.55);
-      if (p >= 0.82 && !sneeze.done) {
-        sneeze.done = true;
-        const [sx, sy] = screen(lam.snout, S.lam);
-        for (let i = 0; i < 16; i++) drops.push({ x: sx, y: sy, vx: rnd(-50, 30), vy: rnd(-30, 60), age: 0, life: rnd(0.4, 0.9), s: rnd(2, 4), white: 1 });
-      }
-      if (p > 1.4) sneeze = { at: t + rnd(9, 20), t: -1 };
-    }
-    lam.heads.forEach(h => { h.rotation.x = hx; });
+    // the llama scans the deck left to right, shades catching the light
+    if (t > scan.next) { scan.side = -scan.side; scan.target = scan.side * rnd(0.45, 0.7); scan.next = t + rnd(2.5, 4.5); }
+    scan.yaw = ease(scan.yaw, scan.target, dt * 1.4);
+    const shine = Math.max(0, 1 - Math.abs(scan.yaw - 0.42) / 0.16);
+    tintShades(shine);
+    lam.heads.forEach(h => { h.rotation.y = -scan.yaw; h.rotation.x = 0.04 * Math.sin(t * 0.7); });
 
     // 3D
     renderer.setScissorTest(true);
@@ -250,6 +267,13 @@ async function start() {
     const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, 10 + 6 * glow);
     eg.addColorStop(0, 'rgba(255,140,40,' + (0.45 * glow).toFixed(3) + ')'); eg.addColorStop(1, 'rgba(255,90,0,0)');
     ctx.fillStyle = eg; ctx.fillRect(ex - 30, ey - 30, 60, 60);
+
+    // glints: Menachem's shades when he looks towards the light, the chain as the yacht rolls, the llama's shades mid scan
+    const lensGlint = Math.max(0, 1 - Math.abs(look.yaw + 0.55) / 0.14);
+    if (lensGlint > 0) sparkle(...screen(cap.lens[0], S.cap), lensGlint, 13);
+    const chainGlint = Math.max(0, (Math.sin(t * 0.55 + 0.6) - 0.9) / 0.1);
+    if (chainGlint > 0) sparkle(...screen(cap.chain, S.cap), chainGlint, 11);
+    if (shine > 0.3) sparkle(...screen(lam.lens[1], S.lam), (shine - 0.3) / 0.7, 9);
 
     if (!document.hidden) requestAnimationFrame(frame);
   }
