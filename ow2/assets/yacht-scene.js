@@ -141,12 +141,13 @@ async function start() {
   const WATER = 759, DEEP = 860;
 
   const ctx = fx.getContext('2d');
-  let f = 1;
+  let f = 1, centered = true;
   function size() {
     const w = rock.clientWidth, dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cw = Math.round(w * dpr), ch = Math.round(cw * H0 / W0);
+    const cw = Math.min(2600, Math.round(w * dpr)), ch = Math.round(cw * H0 / W0);
     if (gl.width !== cw) { renderer.setSize(cw, ch, false); fx.width = cw; fx.height = ch; }
     f = cw / W0;
+    centered = getComputedStyle(rock).position === 'absolute';
   }
   addEventListener('resize', size); size();
   img.src = '/assets/yacht/plate.jpg?v=2';
@@ -188,7 +189,7 @@ async function start() {
     const t = ms / 1000, dt = Math.min(0.05, t - prev); prev = t;
 
     // the yacht rocks
-    rock.style.transform = 'scale(1.045) rotate(' + (0.55 * Math.sin(t * 0.55)).toFixed(3) + 'deg) translateY(' + (4 * Math.sin(t * 0.37)).toFixed(2) + 'px)';
+    rock.style.transform = (centered ? 'translate(-50%, -50%) ' : '') + 'scale(1.045) rotate(' + (0.55 * Math.sin(t * 0.55)).toFixed(3) + 'deg) translateY(' + (4 * Math.sin(t * 0.37)).toFixed(2) + 'px)';
 
     // Menachem glances around
     if (t > look.next) { look.ty = rnd(-0.75, 0.35); look.tp = rnd(-0.08, 0.18); look.next = t + rnd(2.2, 5.5); }
