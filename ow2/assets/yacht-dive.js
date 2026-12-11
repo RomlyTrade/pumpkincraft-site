@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const deep = document.querySelector('.deep'), cv = document.getElementById('dive');
 const STILL = /[?&]divestill/.test(location.search);   // test hook: no draw loop, frames on request
 
-const A = '/assets/dive/', VER = '?v=2';
+const A = '/assets/dive/', VER = '?v=3';
 const WL = 7.875;                 // water surface: the navy band sits on it
 const FLOOR = -11;                // sand level
 const END = new THREE.Vector3(-74, -6.2, 6);                    // where the camera settles
@@ -826,14 +826,14 @@ async function start() {
   /* ---- the camera path: [progress, position, look-at] ---- */
   const PATH = [
     [0.00, [-41.5, 15.25, 1.8], [-37.2, 14.65, -0.2]],
-    [0.06, [-42.0, 15.5, 2.4], [-37.3, 14.65, -0.15]],
-    [0.13, [-45.5, 17.0, 5.0], [-38, 14.4, -0.1]],
-    [0.21, [-51.0, 17.2, 5.0], [-41, 14.0, 0]],
-    [0.33, [-65.0, 14.8, 1.4], [-54, 11.6, 0]],
-    [0.43, [-70.5, 12.9, 0.4], [-57, 10.3, 0]],
-    [0.54, [-69.0, 9.4, 0.8], [-57, 8.8, 0.3]],
-    [0.62, [-69.0, 6.6, 1.3], [-57, 5.4, 1.2]],
-    [0.77, [-71.0, 0.5, 3.0], [-55, -2.5, 13]],
+    [0.04, [-42.0, 15.5, 2.4], [-37.3, 14.65, -0.15]],
+    [0.09, [-45.5, 17.0, 5.0], [-38, 14.4, -0.1]],
+    [0.15, [-51.0, 17.2, 5.0], [-41, 14.0, 0]],
+    [0.24, [-65.0, 14.8, 1.4], [-54, 11.6, 0]],
+    [0.31, [-70.5, 12.9, 0.4], [-57, 10.3, 0]],
+    [0.40, [-69.0, 9.4, 0.8], [-57, 8.8, 0.3]],
+    [0.46, [-69.0, 6.6, 1.3], [-57, 5.4, 1.2]],
+    [0.64, [-71.0, 0.5, 3.0], [-55, -2.5, 13]],
     [1.00, [END.x, END.y, END.z], [END.x + VIEW.x * 22, END.y + VIEW.y * 22, END.z + VIEW.z * 22]],
   ];
   const cr = (a, b, c, d, s) => 0.5 * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - 3 * c + d - a) * s * s * s);
@@ -843,14 +843,14 @@ async function start() {
     const s = Math.max(0, Math.min(1, (t - PATH[i][0]) / (PATH[i + 1][0] - PATH[i][0])));
     const k = j => PATH[Math.max(0, Math.min(PATH.length - 1, j))];
     for (let c = 0; c < 3; c++) { pos.setComponent(c, cr(k(i - 1)[1][c], k(i)[1][c], k(i + 1)[1][c], k(i + 2)[1][c], s)); look.setComponent(c, cr(k(i - 1)[2][c], k(i)[2][c], k(i + 1)[2][c], k(i + 2)[2][c], s)); }
-    const tall = Math.max(0, 1 / camera.aspect - 0.7), open = 1 - Math.min(1, t / 0.2), o2 = open * open * (3 - 2 * open);
-    const back = tall * 9 * (1 - Math.min(1, t / 0.7)) * (1 - o2);   // step back on tall screens so the whole stern fits
+    const tall = Math.max(0, 1 / camera.aspect - 0.7), open = 1 - Math.min(1, t / 0.15), o2 = open * open * (3 - 2 * open);
+    const back = tall * 9 * (1 - Math.min(1, t / 0.5)) * (1 - o2);   // step back on tall screens so the whole stern fits
     pos.x -= back; pos.y += back * 0.12;
     if (o2 > 0 && tall > 0) pos.addScaledVector(V.copy(pos).sub(look), tall * 0.22 * o2);
     // at the top the trade menu covers part of the screen, so the crew is framed in what is left of it
     const fov = (W < Hh ? 78 : 70) - 22 * o2; if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const shift = frameShift(); camera.setViewOffset(W, Hh, -shift[0] * o2, -shift[1] * o2, W, Hh);
-    const drift = Math.min(5, extra) * 0.45; pos.addScaledVector(VIEW, drift); look.addScaledVector(VIEW, drift); pos.y -= drift * 0.2;
+    const drift = Math.min(7, extra) * 0.4; pos.addScaledVector(VIEW, drift); look.addScaledVector(VIEW, drift); pos.y -= drift * 0.2;
     const bob = (Math.sin(sec * 0.9) * 0.05 + Math.sin(sec * 0.37) * 0.04) * (1 - o2 * 0.6); pos.y += bob; look.y += bob * 0.5;
     if (Math.abs(pos.y - WL) < 0.14) pos.y = WL + (pos.y > WL ? 0.14 : -0.14);   // never sit exactly in the surface
     camera.position.copy(pos); camera.lookAt(look);
@@ -870,7 +870,7 @@ async function start() {
     under.userData.specks.material.uniforms.uScale.value = renderer.getPixelRatio() * h / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   function progress() {
-    const r = deep.getBoundingClientRect(), vh = innerHeight, span = top.offsetHeight + gap.offsetHeight - vh * 0.5, into = -r.top;
+    const r = deep.getBoundingClientRect(), vh = innerHeight, span = top.offsetHeight + vh * 1.6, into = -r.top;
     return [Math.max(0, Math.min(1, into / span)), Math.max(0, (into - span) / vh), r.top < vh && r.bottom > 0];
   }
   function frame(dt) {
@@ -886,8 +886,8 @@ async function start() {
       scene.fog.color.copy(SEA_HI).lerp(SEA_LO, d); scene.fog.near = lite ? 3 : 2; scene.fog.far = lite ? 40 : 50;
     } else { scene.fog.color.copy(HAZE); scene.fog.near = 60; scene.fog.far = 420; }
     scene.background.copy(scene.fog.color);
-    above.visible = !sub; under.visible = sub || tNow > 0.45; if (under.userData.rays) under.userData.rays.visible = sub;
-    crew.visible = !sub && tNow < 0.6; if (crew.visible) crew.userData.tick(clock, Math.min(dt, 0.05), renderer.getPixelRatio() * Hh / (2 * Math.tan(camera.fov * Math.PI / 360)));
+    above.visible = !sub; under.visible = sub || tNow > 0.3; if (under.userData.rays) under.userData.rays.visible = sub;
+    crew.visible = !sub && tNow < 0.46; if (crew.visible) crew.userData.tick(clock, Math.min(dt, 0.05), renderer.getPixelRatio() * Hh / (2 * Math.tan(camera.fov * Math.PI / 360)));
     if (under.visible) swim(Math.min(dt, 0.05), clock);
     cloudTex.offset.x = clock * 0.0004;
     renderer.render(scene, camera);
