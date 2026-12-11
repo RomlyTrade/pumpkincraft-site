@@ -6,12 +6,12 @@ import * as THREE from 'three';
 const deep = document.querySelector('.deep'), cv = document.getElementById('dive');
 const STILL = /[?&]divestill/.test(location.search);   // test hook: no draw loop, frames on request
 
-const A = '/assets/dive/', VER = '?v=3';
+const A = '/assets/dive/', VER = '?v=4';
 const WL = 7.875;                 // water surface: the navy band sits on it
 const FLOOR = -11;                // sand level
 const END = new THREE.Vector3(-74, -6.2, 6);                    // where the camera settles
 const VIEW = new THREE.Vector3(0.5, -0.07, 0.87).normalize();   // and where it looks
-const TUB = { x: -38, y: 13, z: 0, top: 13.875 };   // the hot tub on the stern deck
+const TUB = { x0: -52, x1: -46, z0: -2, z1: 2, floor: 14, top: 14.875, x: -49.5, z: 0.55 };   // the sunken hot tub at the stern, where it is on the server (x, z: where the guest stands)
 const C = hex => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);   // colours stay in Minecraft's gamma space
 
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -72,7 +72,7 @@ function buildYacht(model, info, solidMat, glassMat) {
   const FLAT = { ladder: 1, iron_bars: 1, iron_trapdoor: 1, acacia_trapdoor: 1 };
   const tint = c => { if (!info.pal[c][1]) return WHITE; const k = C(parseInt(model.pal[c].slice(1), 16)); return [k.r / 0.82, k.g / 0.84, k.b / 0.84]; };
   for (const [x, y, z, c] of model.cube) if (!FLAT[info.pal[c][0]] && Number.isInteger(y)) solid.add(key(Math.floor(x), y, Math.floor(z)));
-  for (const [x, y, z, c] of model.glass) if (info.pal[c][0] !== 'iron_bars' && !(y === TUB.y && Math.abs(x - TUB.x) < 3 && Math.abs(z - TUB.z) < 3)) glass.add(key(Math.floor(x), y, Math.floor(z)));
+  for (const [x, y, z, c] of model.glass) if (info.pal[c][0] !== 'iron_bars') glass.add(key(Math.floor(x), y, Math.floor(z)));
   const hidden = (set, x, y, z) => { let m = 0; for (let k = 0; k < 6; k++) if (set.has(key(x + NB[k][0], y + NB[k][1], z + NB[k][2]))) m |= 1 << k; return m; };
   const flat = (name, x, y, z) => {
     const t = T[name];
@@ -95,14 +95,12 @@ function buildYacht(model, info, solidMat, glassMat) {
   }
   for (const [x, y, z, c] of model.slab) { const xi = Math.floor(x), zi = Math.floor(z); Q.box(xi, y, zi, xi + 1, y + 0.5, zi + 1, T[info.pal[c][0]], tint(c)); }
   for (const [x, y, z, c] of model.carpet) { const xi = Math.floor(x), zi = Math.floor(z); Q.box(xi, y, zi, xi + 1, y + 1 / 16, zi + 1, T[info.pal[c][0]], tint(c)); }
-  const tub = [];
   for (const [x, y, z, c] of model.glass) {
     const xi = Math.floor(x), zi = Math.floor(z), name = info.pal[c][0];
     if (name === 'iron_bars') { flat(name, xi, y, zi); continue; }
-    if (y === TUB.y && Math.abs(x - TUB.x) < 3 && Math.abs(z - TUB.z) < 3) { tub.push([xi, zi]); continue; }
     G.box(xi, y, zi, xi + 1, y + 1, zi + 1, T[name], WHITE, hidden(glass, xi, y, zi) | hidden(solid, xi, y, zi));
   }
-  const g = new THREE.Group(); g.add(Q.mesh(solidMat), G.mesh(glassMat)); g.userData.tub = tub; return g;
+  const g = new THREE.Group(); g.add(Q.mesh(solidMat), G.mesh(glassMat)); return g;
 }
 
 /* ---------- the reef: sand, coral blocks, corals, fans, sea pickles (static) and kelp + seagrass (animated) ---------- */
@@ -284,7 +282,7 @@ function loadSkin(src) {
   return new Promise((res, rej) => new THREE.TextureLoader().load(src, t => { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; res(t); }, undefined, rej));
 }
 // everyone on deck, with the same idle behaviour as before: glances, cigar puffs, arm sways and splashes, the llama's scan
-function buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat) {
+function buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat, bubbleT) {
   const crew = new THREE.Group(); scene.add(crew);
   crew.add(new THREE.AmbientLight(C(0xfff4e6), 1.75)); const sun = new THREE.DirectionalLight(C(0xffe2b8), 1.7); sun.position.set(-60, 80, 30); crew.add(sun);
   const lc = document.createElement('canvas'); lc.width = 128; lc.height = 64; const lx = lc.getContext('2d'); lx.drawImage(llamaT.image, 0, 0);
@@ -299,9 +297,9 @@ function buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat) {
   };
   const cap = captain(capT), gst = guest(guestT), lam = llama(llamaC, decorT);
   const stand = (o, x, y, z, yaw) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.scale.setScalar(1 / 16); g.add(o.root); crew.add(g); return g; };
-  stand(cap, TUB.x + 1.55, 14.84, TUB.z - 1.55, 2.15);         // on the deck at the corner of the tub, legs over the water
-  stand(gst, TUB.x - 0.35, TUB.top + 0.22, TUB.z + 0.25, 1.75);   // chest deep
-  stand(lam, TUB.x + 3.1, 15.5, TUB.z + 1.0, 1.45);
+  stand(cap, TUB.x1 + 0.42, 15.93, -1.0, 1.75);          // on the carpeted end wall, legs over the water
+  stand(gst, TUB.x, TUB.top + 0.22, TUB.z, 1.7);        // chest deep
+  stand(lam, -45.7, 15.5, -3.95, 2.2);                 // on the side deck, watching over the tub
   const tubMesh = new THREE.Mesh(new THREE.BufferGeometry(), waterMat); crew.userData.tubMesh = tubMesh;
 
   // smoke, spray and the ember glow: little squares, like the game's particles
@@ -311,11 +309,17 @@ function buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat) {
     vertexShader: 'attribute vec4 aCol; attribute float aSize; uniform float uScale; varying vec4 vC; void main() { vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'varying vec4 vC; void main() { gl_FragColor = vC; }' });
   const points = new THREE.Points(pg, pm); points.frustumCulled = false; points.renderOrder = 6; crew.add(points);
-  const rings = [0, 1, 2, 3].map(() => { const r = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C(0xebfaff), transparent: true, opacity: 0, depthWrite: false, fog: false })); r.position.set(TUB.x - 0.35, TUB.top + 0.012, TUB.z + 0.25); r.renderOrder = 5; r.userData.age = 9; crew.add(r); return r; });
+  const rings = [0, 1, 2, 3].map(() => { const r = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C(0xebfaff), transparent: true, opacity: 0, depthWrite: false, fog: false })); r.position.set(TUB.x, TUB.top + 0.012, TUB.z); r.renderOrder = 5; r.userData.age = 9; crew.add(r); return r; });
   const glint = () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: C(0xffffff), transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false })); sp.renderOrder = 7; crew.add(sp); return sp; };
   const g1 = glint(), g2 = glint(), g3 = glint(), glow = glint(); glow.material.color = C(0xff8c28);
 
   const rnd = (a, b) => a + Math.random() * (b - a), ease = (a, b, k) => a + (b - a) * Math.min(1, k), v = new THREE.Vector3();
+  // the tub bubbles like a bubble column: the game's bubble particle rising from the floor to the surface
+  const NB2 = 90, bp = new Float32Array(NB2 * 3), bub = [], bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3));
+  const newBub = (b, anywhere) => { b.x = rnd(TUB.x0 + 0.15, TUB.x1 - 0.15); b.z = rnd(TUB.z0 + 0.15, TUB.z1 - 0.15); b.y = anywhere ? rnd(TUB.floor, TUB.top) : TUB.floor + 0.05; b.v = rnd(0.35, 0.8); b.ph = rnd(0, 6.28); return b; };
+  for (let i = 0; i < NB2; i++) bub.push(newBub({}, true));
+  const bubbles = new THREE.Points(bg, new THREE.PointsMaterial({ map: bubbleT, size: 0.13, transparent: true, alphaTest: 0.3, depthWrite: false, color: C(0xffffff) }));
+  bubbles.frustumCulled = false; bubbles.renderOrder = 5; crew.add(bubbles);
   const look = { yaw: -0.2, pitch: 0.05, ty: -0.2, tp: 0.05, next: 2 }, scan = { yaw: 0, target: 0.5, side: 1, next: 2 };
   let puff = { at: rnd(4, 8), t: -1 }, splash = { at: rnd(5, 10), t: -1 }, lastSmoke = 0, lastRing = 0;
   const ring = big => { const r = rings.find(r => r.userData.age >= r.userData.life) || rings[0]; r.userData = { age: 0, life: big ? 1.6 : 2.4, big }; };
@@ -368,6 +372,8 @@ function buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat) {
     spark(g2, cap.chain, Math.max(0, (Math.sin(t * 0.55 + 0.6) - 0.9) / 0.1), 0.36);
     spark(g3, lam.lens, shine > 0.3 ? (shine - 0.3) / 0.7 : 0, 0.32);
     spark(glow, cap.ember, 0.3 * hot, 0.22 + 0.1 * hot);
+    bub.forEach((b, i) => { b.y += b.v * dt; if (b.y > TUB.top + 0.04) newBub(b); bp[i * 3] = b.x + Math.sin(t * 3 + b.ph) * 0.03; bp[i * 3 + 1] = b.y; bp[i * 3 + 2] = b.z + Math.cos(t * 2.6 + b.ph) * 0.03; });
+    bg.attributes.position.needsUpdate = true;
     // particles
     let n = 0;
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -612,6 +618,7 @@ async function start() {
     fetch(A + 'blocks.json' + VER).then(r => r.json()), fetch('/assets/yacht-model.json').then(r => r.json()),
     loadTex('blocks'), loadTex('plants'), loadTex('water'), loadTex('clouds', true), loadTex('cod', true), loadTex('salmon', true), loadTex('pufferfish', true),
     loadTex('tropical_a', true), loadTex('tropical_b', true), loadTex('tropical_a_patterns'), loadTex('tropical_b_patterns'), loadTex('squid', true), loadTex('glow_squid', true), loadTex('turtle', true)]);
+  const bubbleT = await loadTex('bubble');
   const [capT, guestT, llamaT, decorT] = await Promise.all(['/assets/yacht/captain.png', '/assets/yacht/babe.png', '/assets/yacht/llama.png', '/assets/menachem/llama-decor.png'].map(loadSkin));
 
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
@@ -701,11 +708,11 @@ async function start() {
     const halo = new THREE.Points(pg, new THREE.PointsMaterial({ map: dot, color: C(0xc8ff7a), size: 2.6, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }));
     halo.renderOrder = 4; under.add(halo);
   }
-  // the hot tub: real water where the model has glass, and the crew around it
-  const crew = buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat(0x58c8f0, 0.62));
+  // the hot tub: water in the sunken pit at the stern, and the crew around it
+  const crew = buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat(0x58c8f0, 0.62), bubbleT);
   {
     const p = [], idx = [];
-    yacht.userData.tub.forEach(([x, z], i) => { p.push(x, TUB.top, z + 1, x + 1, TUB.top, z + 1, x + 1, TUB.top, z, x, TUB.top, z); idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+    p.push(TUB.x0, TUB.top, TUB.z1, TUB.x1, TUB.top, TUB.z1, TUB.x1, TUB.top, TUB.z0, TUB.x0, TUB.top, TUB.z0); idx.push(0, 1, 2, 0, 2, 3);
     const g = crew.userData.tubMesh.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx);
     crew.userData.tubMesh.renderOrder = 4; crew.add(crew.userData.tubMesh);
   }
@@ -825,11 +832,10 @@ async function start() {
 
   /* ---- the camera path: [progress, position, look-at] ---- */
   const PATH = [
-    [0.00, [-41.5, 15.25, 1.8], [-37.2, 14.65, -0.2]],
-    [0.04, [-42.0, 15.5, 2.4], [-37.3, 14.65, -0.15]],
-    [0.09, [-45.5, 17.0, 5.0], [-38, 14.4, -0.1]],
-    [0.15, [-51.0, 17.2, 5.0], [-41, 14.0, 0]],
-    [0.24, [-65.0, 14.8, 1.4], [-54, 11.6, 0]],
+    [0.00, [-53.6, 16.05, 0.6], [-47.6, 15.3, -1.0]],
+    [0.05, [-54.4, 16.15, 0.7], [-47.8, 15.25, -0.9]],
+    [0.14, [-60.0, 16.0, 0.9], [-50, 14.2, 0]],
+    [0.23, [-66.0, 14.6, 0.6], [-55, 11.4, 0]],
     [0.31, [-70.5, 12.9, 0.4], [-57, 10.3, 0]],
     [0.40, [-69.0, 9.4, 0.8], [-57, 8.8, 0.3]],
     [0.46, [-69.0, 6.6, 1.3], [-57, 5.4, 1.2]],
