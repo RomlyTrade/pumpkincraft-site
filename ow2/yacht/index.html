@@ -104,6 +104,20 @@
   .tr-bar { width: calc(var(--u)*1.5); background: #8b8b8b; border: calc(var(--u)*.25) solid #434343; position: relative; }
   .tr-bar i { position: absolute; left: 0; right: 0; background: #d4d4d4; border-bottom: calc(var(--u)*.3) solid #8b8b8b; box-shadow: inset calc(var(--u)*.25) calc(var(--u)*.25) 0 #fff; }
   @media (max-width: 640px) { .tr { --u: 2.2vw; position: static; width: auto; height: 62vw; margin: 0; border-radius: 0; } .scene { line-height: 1; } }
+
+  /* Menachem's weekly buying budget */
+  .budget .nums { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; font-size: 22px; }
+  .budget .nums b { font-family: 'Press Start 2P', monospace; font-size: 16px; color: #ffe9a0; }
+  .budget .meter { height: 18px; margin: 10px 0 6px; background: rgba(0,0,0,0.35); border: 1px solid rgba(127,220,255,0.35); }
+  .budget .meter i { display: block; height: 100%; background: #f5b82e; }
+  .budget .when { color: var(--muted); font-size: 20px; }
+  .seller { display: grid; grid-template-columns: 28px 1fr 2fr auto; align-items: center; gap: 10px; padding: 3px 0; font-size: 21px; }
+  .seller .rk { color: var(--muted); }
+  .seller .bar { height: 14px; background: rgba(0,0,0,0.35); }
+  .seller .bar i { display: block; height: 100%; background: #3fdc6a; }
+  .seller .pc { color: #ffe9a0; white-space: nowrap; text-align: right; min-width: 150px; }
+  .seller:first-child .who { color: #f5b82e; }
+  .budget h3 { margin: 18px 0 6px; }
 </style>
 </head>
 <body>
@@ -126,6 +140,17 @@
     <img src="/yacht.png" alt="Menachem's Yacht">
     <div class="hero-text">
       <h1>MENACHEM'S YACHT</h1>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <h2>MENACHEM'S WEEKLY BUDGET</h2>
+    <div class="panel budget">
+      <div class="nums"><span><b id="bud-spent">…</b> of <b id="bud-total">…</b> silver spent</span><span class="when" id="bud-when"></span></div>
+      <div class="meter"><i id="bud-bar" style="width:0"></i></div>
+      <h3>WHO HE BOUGHT FROM THIS WEEK</h3>
+      <div id="bud-sellers"></div>
     </div>
   </section>
 
@@ -288,6 +313,24 @@ let book = null;
     addEventListener('mousemove', move); addEventListener('mouseup', up);
   });
   load(); setInterval(load, 60000);
+})();
+
+/* ---- Menachem's weekly buying budget (budget.json, written by the server every 5 minutes) ---- */
+(function () {
+  function load() {
+    fetch('/data/budget.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
+      document.getElementById('bud-spent').textContent = fmt(d.spent);
+      document.getElementById('bud-total').textContent = fmt(d.budget);
+      document.getElementById('bud-bar').style.width = Math.min(100, d.budget ? d.spent / d.budget * 100 : 0) + '%';
+      const reset = Date.parse(d.week + 'T00:00:00Z') + 7 * 86400000, h = Math.max(0, (reset - Date.now()) / 3600000);
+      document.getElementById('bud-when').textContent = 'Resets in ' + (h >= 24 ? Math.floor(h / 24) + 'd ' : '') + Math.floor(h % 24) + 'h';
+      const tot = d.sellers.reduce((a, x) => a + x.silver, 0) || 1, top = d.sellers.length ? d.sellers[0].silver : 1;
+      document.getElementById('bud-sellers').innerHTML = d.sellers.map((x, i) =>
+        '<div class="seller"><span class="rk">' + (i + 1) + '</span><span class="who">' + esc(x.name) + '</span><span class="bar"><i style="width:' + (x.silver / top * 100) + '%"></i></span>' +
+        '<span class="pc">' + Math.round(x.silver / tot * 100) + '% · ' + fmt(x.silver) + '</span></div>').join('') || '<div class="when">Nobody has sold to Menachem yet this week.</div>';
+    }).catch(() => {});
+  }
+  load(); setInterval(load, 300000);
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
