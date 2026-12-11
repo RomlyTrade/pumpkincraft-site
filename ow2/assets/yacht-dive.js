@@ -1,16 +1,17 @@
-// Jump off the back of Menachem's yacht: the scroll moves a camera from behind the stern, down through
-// the water surface and into a tropical reef that swims behind the stat panels.
+// Menachem's yacht in one scene: the page opens on the captain, his guest and the llama at the hot tub, and the scroll
+// pulls the camera back off the stern, down through the water surface and into a tropical reef behind the stat panels.
 // Blocks and mobs use the real Minecraft 26.1 textures (assets/dive) and the Java Edition mob geometry.
 import * as THREE from 'three';
 
 const deep = document.querySelector('.deep'), cv = document.getElementById('dive');
 const STILL = /[?&]divestill/.test(location.search);   // test hook: no draw loop, frames on request
 
-const A = '/assets/dive/', VER = '?v=1';
+const A = '/assets/dive/', VER = '?v=2';
 const WL = 7.875;                 // water surface: the navy band sits on it
 const FLOOR = -11;                // sand level
 const END = new THREE.Vector3(-74, -6.2, 6);                    // where the camera settles
 const VIEW = new THREE.Vector3(0.5, -0.07, 0.87).normalize();   // and where it looks
+const TUB = { x: -38, y: 13, z: 0, top: 13.875 };   // the hot tub on the stern deck
 const C = hex => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);   // colours stay in Minecraft's gamma space
 
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -71,7 +72,7 @@ function buildYacht(model, info, solidMat, glassMat) {
   const FLAT = { ladder: 1, iron_bars: 1, iron_trapdoor: 1, acacia_trapdoor: 1 };
   const tint = c => { if (!info.pal[c][1]) return WHITE; const k = C(parseInt(model.pal[c].slice(1), 16)); return [k.r / 0.82, k.g / 0.84, k.b / 0.84]; };
   for (const [x, y, z, c] of model.cube) if (!FLAT[info.pal[c][0]] && Number.isInteger(y)) solid.add(key(Math.floor(x), y, Math.floor(z)));
-  for (const [x, y, z, c] of model.glass) if (info.pal[c][0] !== 'iron_bars') glass.add(key(Math.floor(x), y, Math.floor(z)));
+  for (const [x, y, z, c] of model.glass) if (info.pal[c][0] !== 'iron_bars' && !(y === TUB.y && Math.abs(x - TUB.x) < 3 && Math.abs(z - TUB.z) < 3)) glass.add(key(Math.floor(x), y, Math.floor(z)));
   const hidden = (set, x, y, z) => { let m = 0; for (let k = 0; k < 6; k++) if (set.has(key(x + NB[k][0], y + NB[k][1], z + NB[k][2]))) m |= 1 << k; return m; };
   const flat = (name, x, y, z) => {
     const t = T[name];
@@ -94,12 +95,14 @@ function buildYacht(model, info, solidMat, glassMat) {
   }
   for (const [x, y, z, c] of model.slab) { const xi = Math.floor(x), zi = Math.floor(z); Q.box(xi, y, zi, xi + 1, y + 0.5, zi + 1, T[info.pal[c][0]], tint(c)); }
   for (const [x, y, z, c] of model.carpet) { const xi = Math.floor(x), zi = Math.floor(z); Q.box(xi, y, zi, xi + 1, y + 1 / 16, zi + 1, T[info.pal[c][0]], tint(c)); }
+  const tub = [];
   for (const [x, y, z, c] of model.glass) {
     const xi = Math.floor(x), zi = Math.floor(z), name = info.pal[c][0];
     if (name === 'iron_bars') { flat(name, xi, y, zi); continue; }
+    if (y === TUB.y && Math.abs(x - TUB.x) < 3 && Math.abs(z - TUB.z) < 3) { tub.push([xi, zi]); continue; }
     G.box(xi, y, zi, xi + 1, y + 1, zi + 1, T[name], WHITE, hidden(glass, xi, y, zi) | hidden(solid, xi, y, zi));
   }
-  const g = new THREE.Group(); g.add(Q.mesh(solidMat), G.mesh(glassMat)); return g;
+  const g = new THREE.Group(); g.add(Q.mesh(solidMat), G.mesh(glassMat)); g.userData.tub = tub; return g;
 }
 
 /* ---------- the reef: sand, coral blocks, corals, fans, sea pickles (static) and kelp + seagrass (animated) ---------- */
@@ -192,6 +195,191 @@ function buildReef(info, lite, solidMat) {
     }
   }
   return { mesh: Q.mesh(solidMat), plants, pickles, top: (x, z) => top.get(colKey(Math.floor(x), Math.floor(z))) ?? FLOOR };
+}
+
+
+/* ---------- the crew at the hot tub: Captain Menachem, his guest and the llama ---------- */
+function skinCube(tex, u, v, x, y, z, w, h, d, grow = 0, mirror = false) {
+  const [TW, TH] = tex;
+  const x0 = -(x + w + grow), x1 = -(x - grow), y0 = -(y + h + grow), y1 = -(y - grow), z0 = z - grow, z1 = z + d + grow;
+  let right = [u, v + d, d, h], left = [u + d + w, v + d, d, h];
+  if (mirror) [right, left] = [left, right];
+  const faces = [
+    { rect: [u + d, v + d, w, h], c: [[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]] },
+    { rect: right, c: [[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]] },
+    { rect: left, c: [[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]] },
+    { rect: [u + 2 * d + w, v + d, w, h], c: [[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]] },
+    { rect: [u + d, v, w, d], c: [[x1, y1, z1], [x0, y1, z1], [x0, y1, z0], [x1, y1, z0]] },
+    { rect: [u + d + w, v, w, d], c: [[x1, y0, z0], [x0, y0, z0], [x0, y0, z1], [x1, y0, z1]] },
+  ];
+  const pos = [], uv = [], idx = [];
+  faces.forEach((f, i) => {
+    const [fu, fv, fw, fh] = f.rect;
+    let uL = fu / TW, uR = (fu + fw) / TW;
+    if (mirror) [uL, uR] = [uR, uL];
+    const vT = 1 - fv / TH, vB = 1 - (fv + fh) / TH;
+    f.c.forEach(p => pos.push(...p));
+    uv.push(uL, vT, uR, vT, uR, vB, uL, vB);
+    const b = i * 4; idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function bone(parent, pivot = [0, 0, 0], rot = [0, 0, 0]) {
+  const g = new THREE.Group();
+  g.position.set(-pivot[0], -pivot[1], pivot[2]);
+  g.rotation.order = 'ZYX';
+  g.rotation.set(-rot[0], -rot[1], rot[2]);
+  parent.add(g); return g;
+}
+const skin = t => new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
+const flatCol = (c, e = 0) => new THREE.MeshLambertMaterial({ color: C(c), emissive: C(e) });
+// Captain Menachem sitting on the edge, arms crossed, cigar in his mouth.
+function captain(t) {
+  const T = [64, 64], m = skin(t), root = new THREE.Group(), add = (p, ...a) => p.add(new THREE.Mesh(skinCube(T, ...a), m));
+  const head = bone(root, [0, 0, 0], [0.05, -0.2, 0]);
+  add(head, 0, 0, -4, -10, -4, 8, 10, 8);
+  add(bone(head, [0, -2, 0]), 24, 0, -1, -1, -6, 2, 4, 2);
+  const cg = new THREE.Group(); cg.position.set(-1.7, 0.9, -4); cg.rotation.set(0.28, -0.35, 0); head.add(cg);
+  const seg = (len, z, mt, s = 1.3) => { const b = new THREE.Mesh(new THREE.BoxGeometry(s, s, len), mt); b.position.z = z; cg.add(b); return b; };
+  seg(1.0, -0.5, flatCol(0x5a3418)); seg(0.7, -1.35, flatCol(0xe0b020)); seg(4.2, -3.8, flatCol(0x6b3e1c)); seg(0.5, -6.15, flatCol(0x8f8f8f), 1.32);
+  const emberMat = flatCol(0xff5a10, 0xff3a00), ember = seg(0.35, -6.55, emberMat, 1.2);
+  const body = bone(root); add(body, 16, 20, -4, 0, -3, 8, 12, 6);
+  const arms = bone(root, [0, 3, -1], [-0.75, 0, 0]);
+  add(arms, 44, 22, -8, -2, -2, 4, 8, 4); add(arms, 44, 22, 4, -2, -2, 4, 8, 4, 0, true); add(arms, 40, 38, -4, 2, -2, 8, 4, 4);
+  { const th = bone(root, [-2, 12, 0], [-2.1, 0.35, 0]); add(th, 0, 22, -2, 0, -2, 4, 6, 4); add(bone(th, [0, 6, 0], [2.35, 0, 0]), 0, 28, -2, 0, -2, 4, 6, 4); }
+  const leg = bone(root, [2, 12, 0], [-0.9, -0.3, 0]); add(leg, 0, 22, -2, 0, -2, 4, 6, 4, 0, true);
+  const shin = bone(leg, [0, 6, 0], [0.3, 0, 0]); add(shin, 0, 28, -2, 0, -2, 4, 6, 4, 0, true);
+  const mark = (p, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); p.add(o); return o; };
+  return { root, head, ember, emberMat, mouth: cg, shin, lens: mark(head, -2, 5, -4.3), chain: mark(body, 0.5, -2.5, -3.4) };
+}
+// The guest in the hot tub (player model).
+function guest(t) {
+  const T = [64, 64], m = skin(t), root = new THREE.Group(), add = (p, ...a) => p.add(new THREE.Mesh(skinCube(T, ...a), m));
+  const head = bone(root, [0, 0, 0], [0, 0.2, 0.08]); add(head, 0, 0, -4, -8, -4, 8, 8, 8); add(head, 32, 0, -4, -8, -4, 8, 8, 8, 0.5);
+  const body = bone(root); add(body, 16, 16, -4, 0, -2, 8, 12, 4); add(body, 16, 32, -4, 0, -2, 8, 12, 4, 0.25);
+  const ra = bone(root, [-5, 2, 0], [-0.5, 0, 0.55]); add(ra, 40, 16, -3, -2, -2, 4, 12, 4);
+  const la = bone(root, [5, 2, 0], [-0.5, 0, -0.55]); add(la, 32, 48, -1, -2, -2, 4, 12, 4);
+  add(bone(root, [-1.9, 12, 0]), 0, 16, -2, 0, -2, 4, 12, 4); add(bone(root, [1.9, 12, 0]), 16, 48, -2, 0, -2, 4, 12, 4);
+  return { root, head, ra, la };
+}
+// The llama on security duty, in his DASSOM suit.
+function llama(base, decor) {
+  const T = [128, 64], root = new THREE.Group(), heads = [];
+  for (const [t, g] of [[base, 0], [decor, 0.5]]) {
+    const m = skin(t), add = (p, ...a) => p.add(new THREE.Mesh(skinCube(T, ...a), m));
+    const head = bone(root, [0, 7, -6]); heads.push(head);
+    add(head, 0, 0, -2, -14, -10, 4, 4, 9, g); add(head, 0, 14, -4, -16, -6, 8, 18, 6, g);
+    add(head, 17, 0, -4, -19, -4, 3, 3, 2, g); add(head, 17, 0, 1, -19, -4, 3, 3, 2, g);
+    add(bone(root, [0, 5, 2], [Math.PI / 2, 0, 0]), 29, 0, -6, -10, -7, 12, 18, 10, g);
+    for (const [x, z] of [[-3.5, 6], [3.5, 6], [-3.5, -5], [3.5, -5]]) add(bone(root, [x, 10, z]), 29, 29, -2, 0, -2, 4, 14, 4, g);
+  }
+  const lens = new THREE.Object3D(); lens.position.set(2, 14.5, -6.3); heads[0].add(lens);
+  return { root, heads, lens };
+}
+function loadSkin(src) {
+  return new Promise((res, rej) => new THREE.TextureLoader().load(src, t => { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; res(t); }, undefined, rej));
+}
+// everyone on deck, with the same idle behaviour as before: glances, cigar puffs, arm sways and splashes, the llama's scan
+function buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat) {
+  const crew = new THREE.Group(); scene.add(crew);
+  crew.add(new THREE.AmbientLight(C(0xfff4e6), 1.75)); const sun = new THREE.DirectionalLight(C(0xffe2b8), 1.7); sun.position.set(-60, 80, 30); crew.add(sun);
+  const lc = document.createElement('canvas'); lc.width = 128; lc.height = 64; const lx = lc.getContext('2d'); lx.drawImage(llamaT.image, 0, 0);
+  const llamaBase = lx.getImageData(0, 0, 128, 64), llamaC = new THREE.CanvasTexture(lc); llamaC.magFilter = llamaC.minFilter = THREE.NearestFilter; llamaC.generateMipmaps = false; llamaC.colorSpace = THREE.NoColorSpace;
+  const SHADES = [[6, 21], [7, 21], [8, 21], [9, 21], [10, 21], [11, 21], [12, 21], [13, 21], [7, 22], [8, 22], [11, 22], [12, 22]];
+  let lastTint = -1;
+  const tintShades = k => {   // 0 = plain black shades, 1 = full mirrored sheen
+    if (Math.abs(k - lastTint) < 0.04) return; lastTint = k;
+    const d = new ImageData(new Uint8ClampedArray(llamaBase.data), 128, 64);
+    SHADES.forEach(([u, v], i) => { const o = (v * 128 + u) * 4, hi = (i % 3 === 0 && v === 21) ? 1 : 0.75; d.data[o] = 15 + k * hi * 150; d.data[o + 1] = 15 + k * hi * 200; d.data[o + 2] = 18 + k * hi * 237; });
+    lx.putImageData(d, 0, 0); llamaC.needsUpdate = true;
+  };
+  const cap = captain(capT), gst = guest(guestT), lam = llama(llamaC, decorT);
+  const stand = (o, x, y, z, yaw) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.scale.setScalar(1 / 16); g.add(o.root); crew.add(g); return g; };
+  stand(cap, TUB.x + 1.55, 14.84, TUB.z - 1.55, 2.15);         // on the deck at the corner of the tub, legs over the water
+  stand(gst, TUB.x - 0.35, TUB.top + 0.22, TUB.z + 0.25, 1.75);   // chest deep
+  stand(lam, TUB.x + 3.1, 15.5, TUB.z + 1.0, 1.45);
+  const tubMesh = new THREE.Mesh(new THREE.BufferGeometry(), waterMat); crew.userData.tubMesh = tubMesh;
+
+  // smoke, spray and the ember glow: little squares, like the game's particles
+  const N = 110, pp = new Float32Array(N * 3), pc = new Float32Array(N * 4), ps = new Float32Array(N), parts = [];
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('aCol', new THREE.BufferAttribute(pc, 4)); pg.setAttribute('aSize', new THREE.BufferAttribute(ps, 1));
+  const pm = new THREE.ShaderMaterial({ uniforms: { uScale: { value: 600 } }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute vec4 aCol; attribute float aSize; uniform float uScale; varying vec4 vC; void main() { vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec4 vC; void main() { gl_FragColor = vC; }' });
+  const points = new THREE.Points(pg, pm); points.frustumCulled = false; points.renderOrder = 6; crew.add(points);
+  const rings = [0, 1, 2, 3].map(() => { const r = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C(0xebfaff), transparent: true, opacity: 0, depthWrite: false, fog: false })); r.position.set(TUB.x - 0.35, TUB.top + 0.012, TUB.z + 0.25); r.renderOrder = 5; r.userData.age = 9; crew.add(r); return r; });
+  const glint = () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: C(0xffffff), transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false })); sp.renderOrder = 7; crew.add(sp); return sp; };
+  const g1 = glint(), g2 = glint(), g3 = glint(), glow = glint(); glow.material.color = C(0xff8c28);
+
+  const rnd = (a, b) => a + Math.random() * (b - a), ease = (a, b, k) => a + (b - a) * Math.min(1, k), v = new THREE.Vector3();
+  const look = { yaw: -0.2, pitch: 0.05, ty: -0.2, tp: 0.05, next: 2 }, scan = { yaw: 0, target: 0.5, side: 1, next: 2 };
+  let puff = { at: rnd(4, 8), t: -1 }, splash = { at: rnd(5, 10), t: -1 }, lastSmoke = 0, lastRing = 0;
+  const ring = big => { const r = rings.find(r => r.userData.age >= r.userData.life) || rings[0]; r.userData = { age: 0, life: big ? 1.6 : 2.4, big }; };
+  rings.forEach(r => r.userData.life = 0);
+  const emit = o => { if (parts.length < N) parts.push(o); };
+  const spark = (sp, at, k, size) => { sp.material.opacity = Math.min(1, k); if (k <= 0) return; at.getWorldPosition(sp.position); sp.scale.setScalar(size * (0.6 + 0.4 * k)); };
+
+  crew.userData.tick = (t, dt, scale) => {
+    pm.uniforms.uScale.value = scale;
+    // Menachem glances around and swings a foot
+    if (t > look.next) { look.ty = rnd(-0.75, 0.35); look.tp = rnd(-0.08, 0.18); look.next = t + rnd(2.2, 5.5); }
+    look.yaw = ease(look.yaw, look.ty, dt * 1.6); look.pitch = ease(look.pitch, look.tp, dt * 1.6);
+    cap.head.rotation.y = -look.yaw; cap.head.rotation.x = -look.pitch;
+    cap.shin.rotation.x = -0.3 - 0.12 * Math.sin(t * 0.9);
+    // the occasional puff: the ember flares, then a cloud
+    let hot = 0.6 + 0.15 * Math.sin(t * 3.1);
+    if (t > puff.at && puff.t < 0) puff.t = t;
+    if (puff.t >= 0) {
+      const p = t - puff.t;
+      if (p < 1.2) { hot = 1 + p; cap.head.rotation.x -= 0.12 * Math.sin(p / 1.2 * Math.PI); }
+      else if (!puff.done) { puff.done = true; cap.mouth.getWorldPosition(v); for (let i = 0; i < 9; i++) emit({ x: v.x + rnd(-0.04, 0.04), y: v.y + rnd(-0.03, 0.04), z: v.z + rnd(-0.04, 0.04), vx: rnd(-0.16, -0.02), vy: rnd(0.06, 0.2), vz: rnd(-0.06, 0.1), s: rnd(0.07, 0.12), g: rnd(0.02, 0.035), a: 0.6, life: rnd(3, 5), age: 0, smoke: 1 }); }
+      if (p > 1.3) puff = { at: t + rnd(8, 16), t: -1 };
+    }
+    cap.emberMat.emissive.setRGB(Math.min(1, hot), 0.23 * hot, 0);
+    if (t - lastSmoke > 0.28) { lastSmoke = t; cap.ember.getWorldPosition(v); emit({ x: v.x, y: v.y + 0.03, z: v.z, vx: rnd(-0.05, 0.02), vy: rnd(0.15, 0.22), vz: rnd(-0.03, 0.03), s: 0.045, g: rnd(0.012, 0.018), a: 0.6, life: rnd(4.5, 6.5), age: 0, smoke: 1 }); }
+    // the guest sways her arms; now and then she splashes
+    let ra = 0.55 + 0.14 * Math.sin(t * 1.3), rx = -0.5 + 0.12 * Math.sin(t * 0.8), la = 0.55 + 0.14 * Math.sin(t * 1.3 + 1.4), lax = -0.5 + 0.12 * Math.sin(t * 0.8 + 2);
+    if (t > splash.at && splash.t < 0) splash.t = t;
+    if (splash.t >= 0) {
+      const p = t - splash.t;
+      if (p < 0.5) { const k = Math.sin(p / 0.5 * Math.PI); ra += 0.5 * k; la += 0.5 * k; }
+      if (p >= 0.45 && !splash.done) {
+        splash.done = true; const c = rings[0].position;
+        for (const side of [-1, 1]) for (let i = 0; i < 14; i++) emit({ x: c.x + rnd(-0.15, 0.15), y: TUB.top + 0.02, z: c.z + side * rnd(0.45, 0.7), vx: rnd(-0.25, 0.25), vy: rnd(0.9, 2.0), vz: side * rnd(0.1, 0.45), s: rnd(0.03, 0.055), g: 0, a: 0.9, life: rnd(0.6, 1.1), age: 0 });
+        ring(true);
+      }
+      if (p > 0.8) splash = { at: t + rnd(6, 14), t: -1 };
+    }
+    gst.ra.rotation.z = ra; gst.la.rotation.z = -la; gst.ra.rotation.x = -rx; gst.la.rotation.x = -lax;
+    gst.root.position.y = 0.35 * Math.sin(t * 1.1); gst.head.rotation.y = -0.2 + 0.18 * Math.sin(t * 0.45);
+    if (t - lastRing > 1.7) { lastRing = t; ring(false); }
+    for (const r of rings) { const u = r.userData; u.age += dt; const k = u.age / u.life; if (!(k < 1)) { r.material.opacity = 0; continue; } r.material.opacity = (u.big ? 0.8 : 0.5) * (1 - k); r.scale.setScalar(0.42 + k * (u.big ? 0.75 : 0.45)); }
+    // the llama scans the deck left to right, shades catching the light
+    if (t > scan.next) { scan.side = -scan.side; scan.target = scan.side * rnd(0.45, 0.7); scan.next = t + rnd(2.5, 4.5); }
+    scan.yaw = ease(scan.yaw, scan.target, dt * 1.4);
+    const shine = Math.max(0, 1 - Math.abs(scan.yaw - 0.42) / 0.16); tintShades(shine);
+    lam.heads.forEach(h => { h.rotation.y = -scan.yaw; h.rotation.x = 0.04 * Math.sin(t * 0.7); });
+    // glints: Menachem's shades when he looks towards the light, his chain now and then, the llama's shades mid scan
+    spark(g1, cap.lens, Math.max(0, 1 - Math.abs(look.yaw + 0.55) / 0.14), 0.42);
+    spark(g2, cap.chain, Math.max(0, (Math.sin(t * 0.55 + 0.6) - 0.9) / 0.1), 0.36);
+    spark(g3, lam.lens, shine > 0.3 ? (shine - 0.3) / 0.7 : 0, 0.32);
+    spark(glow, cap.ember, 0.3 * hot, 0.22 + 0.1 * hot);
+    // particles
+    let n = 0;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const q = parts[i]; q.age += dt; const k = q.age / q.life; if (k >= 1) { parts.splice(i, 1); continue; }
+      if (q.smoke) { q.x += (q.vx + 0.05 * Math.sin(q.age * 1.7 + i)) * dt; q.s += q.g * dt; } else { q.vy -= 2.6 * dt; q.x += q.vx * dt; if (q.y < TUB.top && q.vy < 0) { parts.splice(i, 1); continue; } }
+      q.y += q.vy * dt; q.z += q.vz * dt;
+      const c = q.smoke ? (125 + 70 * k) / 255 : 0.93, a = q.smoke ? q.a * Math.pow(1 - k, 1.3) : q.a * (1 - k);
+      pp[n * 3] = q.x; pp[n * 3 + 1] = q.y; pp[n * 3 + 2] = q.z; pc[n * 4] = c; pc[n * 4 + 1] = c + (q.smoke ? 0 : 0.04); pc[n * 4 + 2] = c + (q.smoke ? 0 : 0.07); pc[n * 4 + 3] = a; ps[n] = q.s; n++;
+    }
+    pg.setDrawRange(0, n); pg.attributes.position.needsUpdate = pg.attributes.aCol.needsUpdate = pg.attributes.aSize.needsUpdate = true;
+  };
+  return crew;
 }
 
 const FOG_V = '#include <fog_pars_vertex>\n', FOG_F = '#include <fog_pars_fragment>\n';
@@ -424,6 +612,7 @@ async function start() {
     fetch(A + 'blocks.json' + VER).then(r => r.json()), fetch('/assets/yacht-model.json').then(r => r.json()),
     loadTex('blocks'), loadTex('plants'), loadTex('water'), loadTex('clouds', true), loadTex('cod', true), loadTex('salmon', true), loadTex('pufferfish', true),
     loadTex('tropical_a', true), loadTex('tropical_b', true), loadTex('tropical_a_patterns'), loadTex('tropical_b_patterns'), loadTex('squid', true), loadTex('glow_squid', true), loadTex('turtle', true)]);
+  const [capT, guestT, llamaT, decorT] = await Promise.all(['/assets/yacht/captain.png', '/assets/yacht/babe.png', '/assets/yacht/llama.png', '/assets/menachem/llama-decor.png'].map(loadSkin));
 
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -446,25 +635,26 @@ async function start() {
 
   const solidMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
   const glassMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, depthWrite: false });
-  scene.add(buildYacht(model, info, solidMat, glassMat));
+  const yacht = buildYacht(model, info, solidMat, glassMat); scene.add(yacht);
   const reef = buildReef(info, lite, solidMat);
   scene.add(reef.mesh, buildPlants(reef.plants, plantsTex, time));
 
   // the water surface: the game's animated still-water texture in the warm ocean tint, seen from both sides
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-H), shader({
-    u: { map: { value: waterTex }, uTime: time, tint: { value: C(0x43d5ee) }, deepTint: { value: C(0x3f76e4) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  const waterMat = (top, alpha) => shader({
+    u: { map: { value: waterTex }, uTime: time, tint: { value: C(0x43d5ee) }, deepTint: { value: C(top) }, uA: { value: alpha } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: FOG_V + `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
-    fragmentShader: FOG_F + `uniform sampler2D map; uniform float uTime; uniform vec3 tint, deepTint; varying vec3 vW;
+    fragmentShader: FOG_F + `uniform sampler2D map; uniform float uTime; uniform vec3 tint, deepTint; uniform float uA; varying vec3 vW;
       void main() { float fr = floor(mod(uTime * 10.0, 32.0)); vec2 f = fract(vW.xz);
         vec4 c = texture2D(map, vec2(f.x, 1.0 - (fr + clamp(f.y, 0.01, 0.99)) / 32.0));
-        vec3 col = c.rgb * deepTint * 1.22; float a = 0.88;
+        vec3 col = c.rgb * deepTint * 1.22; float a = uA;
         if (!gl_FrontFacing) { col = c.rgb * tint * 1.18; float d = length(vW.xz - cameraPosition.xz); col = mix(vec3(0.86, 0.98, 1.0), col * 1.25, smoothstep(1.0, 16.0, d) * 0.7 + 0.3); a = 0.92; }
         gl_FragColor = vec4(col, a);
         #include <fog_fragment>
       }`,
-  }));
+  });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-H), waterMat(0x3f76e4, 0.88));
   water.position.set(-70, WL, 0); water.renderOrder = 2; scene.add(water);
 
   // light shafts from the surface
@@ -510,6 +700,14 @@ async function start() {
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(reef.pickles, 3));
     const halo = new THREE.Points(pg, new THREE.PointsMaterial({ map: dot, color: C(0xc8ff7a), size: 2.6, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }));
     halo.renderOrder = 4; under.add(halo);
+  }
+  // the hot tub: real water where the model has glass, and the crew around it
+  const crew = buildCrew(scene, capT, guestT, llamaT, decorT, dot, waterMat(0x58c8f0, 0.62));
+  {
+    const p = [], idx = [];
+    yacht.userData.tub.forEach(([x, z], i) => { p.push(x, TUB.top, z + 1, x + 1, TUB.top, z + 1, x + 1, TUB.top, z, x, TUB.top, z); idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+    const g = crew.userData.tubMesh.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx);
+    crew.userData.tubMesh.renderOrder = 4; crew.add(crew.userData.tubMesh);
   }
 
   /* ---- the swimmers ---- */
@@ -627,11 +825,15 @@ async function start() {
 
   /* ---- the camera path: [progress, position, look-at] ---- */
   const PATH = [
-    [0.00, [-72.5, 13.8, 0.0], [-57, 10.6, 0]],
-    [0.30, [-70.0, 12.6, 0.3], [-57, 10.2, 0]],
-    [0.46, [-69.0, 9.4, 0.8], [-57, 8.8, 0.3]],
-    [0.56, [-69.0, 6.6, 1.3], [-57, 5.4, 1.2]],
-    [0.74, [-71.0, 0.5, 3.0], [-55, -2.5, 13]],
+    [0.00, [-41.5, 15.25, 1.8], [-37.2, 14.65, -0.2]],
+    [0.06, [-42.0, 15.5, 2.4], [-37.3, 14.65, -0.15]],
+    [0.13, [-45.5, 17.0, 5.0], [-38, 14.4, -0.1]],
+    [0.21, [-51.0, 17.2, 5.0], [-41, 14.0, 0]],
+    [0.33, [-65.0, 14.8, 1.4], [-54, 11.6, 0]],
+    [0.43, [-70.5, 12.9, 0.4], [-57, 10.3, 0]],
+    [0.54, [-69.0, 9.4, 0.8], [-57, 8.8, 0.3]],
+    [0.62, [-69.0, 6.6, 1.3], [-57, 5.4, 1.2]],
+    [0.77, [-71.0, 0.5, 3.0], [-55, -2.5, 13]],
     [1.00, [END.x, END.y, END.z], [END.x + VIEW.x * 22, END.y + VIEW.y * 22, END.z + VIEW.z * 22]],
   ];
   const cr = (a, b, c, d, s) => 0.5 * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - 3 * c + d - a) * s * s * s);
@@ -641,16 +843,26 @@ async function start() {
     const s = Math.max(0, Math.min(1, (t - PATH[i][0]) / (PATH[i + 1][0] - PATH[i][0])));
     const k = j => PATH[Math.max(0, Math.min(PATH.length - 1, j))];
     for (let c = 0; c < 3; c++) { pos.setComponent(c, cr(k(i - 1)[1][c], k(i)[1][c], k(i + 1)[1][c], k(i + 2)[1][c], s)); look.setComponent(c, cr(k(i - 1)[2][c], k(i)[2][c], k(i + 1)[2][c], k(i + 2)[2][c], s)); }
-    const tall = Math.max(0, 1 / camera.aspect - 0.7), back = tall * 9 * (1 - Math.min(1, t / 0.6));   // step back on tall screens so the whole stern fits
+    const tall = Math.max(0, 1 / camera.aspect - 0.7), open = 1 - Math.min(1, t / 0.2), o2 = open * open * (3 - 2 * open);
+    const back = tall * 9 * (1 - Math.min(1, t / 0.7)) * (1 - o2);   // step back on tall screens so the whole stern fits
     pos.x -= back; pos.y += back * 0.12;
+    if (o2 > 0 && tall > 0) pos.addScaledVector(V.copy(pos).sub(look), tall * 0.22 * o2);
+    // at the top the trade menu covers part of the screen, so the crew is framed in what is left of it
+    const fov = (W < Hh ? 78 : 70) - 22 * o2; if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    const shift = frameShift(); camera.setViewOffset(W, Hh, -shift[0] * o2, -shift[1] * o2, W, Hh);
     const drift = Math.min(5, extra) * 0.45; pos.addScaledVector(VIEW, drift); look.addScaledVector(VIEW, drift); pos.y -= drift * 0.2;
-    const bob = Math.sin(sec * 0.9) * 0.05 + Math.sin(sec * 0.37) * 0.04; pos.y += bob; look.y += bob * 0.5;
+    const bob = (Math.sin(sec * 0.9) * 0.05 + Math.sin(sec * 0.37) * 0.04) * (1 - o2 * 0.6); pos.y += bob; look.y += bob * 0.5;
     if (Math.abs(pos.y - WL) < 0.14) pos.y = WL + (pos.y > WL ? 0.14 : -0.14);   // never sit exactly in the surface
     camera.position.copy(pos); camera.lookAt(look);
   }
 
   let W = 0, Hh = 0, tNow = -1, onScreen = true, raf = 0, last = 0, clock = 0;
-  const gap = deep.querySelector('.dive-gap');
+  const gap = deep.querySelector('.dive-gap'), top = deep.querySelector('.scene'), menu = deep.querySelector('.tr');
+  const frameShift = () => {   // how far to slide the picture so its middle lands in the space beside (or above) the trade menu
+    if (!menu) return [0, 0];
+    const m = menu.getBoundingClientRect(), s = top.getBoundingClientRect();
+    return m.width > W * 0.7 ? [0, (m.top - s.top - Hh) / 2 * 0.8] : [(m.left - W) / 2 * 0.8, 0];
+  };
   function size() {
     const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight;
     if (w === W && h === Hh) return; W = w; Hh = h;
@@ -658,7 +870,7 @@ async function start() {
     under.userData.specks.material.uniforms.uScale.value = renderer.getPixelRatio() * h / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   function progress() {
-    const r = deep.getBoundingClientRect(), vh = innerHeight, span = gap.offsetHeight + vh * 0.45, into = vh - r.top;
+    const r = deep.getBoundingClientRect(), vh = innerHeight, span = top.offsetHeight + gap.offsetHeight - vh * 0.5, into = -r.top;
     return [Math.max(0, Math.min(1, into / span)), Math.max(0, (into - span) / vh), r.top < vh && r.bottom > 0];
   }
   function frame(dt) {
@@ -674,7 +886,8 @@ async function start() {
       scene.fog.color.copy(SEA_HI).lerp(SEA_LO, d); scene.fog.near = lite ? 3 : 2; scene.fog.far = lite ? 40 : 50;
     } else { scene.fog.color.copy(HAZE); scene.fog.near = 60; scene.fog.far = 420; }
     scene.background.copy(scene.fog.color);
-    above.visible = !sub; under.visible = sub || tNow > 0.35; if (under.userData.rays) under.userData.rays.visible = sub;
+    above.visible = !sub; under.visible = sub || tNow > 0.45; if (under.userData.rays) under.userData.rays.visible = sub;
+    crew.visible = !sub && tNow < 0.6; if (crew.visible) crew.userData.tick(clock, Math.min(dt, 0.05), renderer.getPixelRatio() * Hh / (2 * Math.tan(camera.fov * Math.PI / 360)));
     if (under.visible) swim(Math.min(dt, 0.05), clock);
     cloudTex.offset.x = clock * 0.0004;
     renderer.render(scene, camera);
@@ -695,7 +908,7 @@ async function start() {
   deep.classList.add('live');
   for (let i = 0; i < 40; i++) swim(0.05, i * 0.05);   // let the schools spread out before anyone looks
   if (STILL) window.__dive = { frame: (dt = 0.05, n = 1) => { for (let i = 0; i < n; i++) frame(dt); }, camera, scene, renderer, fish, puffs, squids,
-    view: (p, l) => { camera.position.set(...p); camera.lookAt(...l); const sub = p[1] < WL; above.visible = !sub; under.visible = true; renderer.render(scene, camera); } };
+    view: (p, l) => { camera.clearViewOffset(); camera.position.set(...p); camera.lookAt(...l); const sub = p[1] < WL; above.visible = !sub; under.visible = true; crew.visible = !sub; renderer.render(scene, camera); } };
   else wake();
 }
 
