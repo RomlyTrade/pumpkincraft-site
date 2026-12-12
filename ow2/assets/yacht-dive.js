@@ -943,12 +943,12 @@ function sections() {
   const here = () => { const s = stops(); let i = 0; s.forEach((x, k) => { if (x.top <= scrollY + innerHeight * 0.5) i = k; }); return [i, s]; };
   let busy = false, lock = 0, acc = 0, accT = 0, anim = 0, idle = 0;
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  function go(i, fromBelow) {
+  function go(i, fromBelow, slow = 0) {
     const s = stops(); if (i < 0 || i >= s.length) return false;
     const x = s[i], tall = x.h > innerHeight + 4;
     const to = Math.max(0, Math.min(maxY(), fromBelow && tall ? x.top + x.h - innerHeight : x.top));
     const from = scrollY, d = to - from; if (Math.abs(d) < 2) return false;
-    const dur = Math.min(1500, 850 + Math.abs(d) / innerHeight * 250), t0 = performance.now();
+    const dur = Math.min(1500, 850 + Math.abs(d) / innerHeight * 250) + slow, t0 = performance.now();
     busy = true; cancelAnimationFrame(anim);
     const step = now => { const k = Math.min(1, (now - t0) / dur); scrollTo(0, from + d * ease(k)); if (k < 1) anim = requestAnimationFrame(step); else { busy = false; lock = performance.now() + 450; } };
     anim = requestAnimationFrame(step); return true;
@@ -956,7 +956,8 @@ function sections() {
   // inside a board taller than the screen, let the page scroll until its edge is reached
   const native = dir => { const [i, s] = here(), x = s[i]; if (x.h <= innerHeight + 4) return false; return dir > 0 ? scrollY + innerHeight < x.top + x.h - 2 : scrollY > x.top + 2; };
   const free = t => t && t.closest && (t.closest('.tr-list') || t.closest('.book-wrap'));
-  const move = dir => { const [i] = here(); go(i + dir, dir < 0); };
+  // the dive between the hot tub and the first board takes 0.8 s longer than the other glides
+  const move = dir => { const [i] = here(), j = i + dir; go(j, dir < 0, Math.min(i, j) === 0 ? 800 : 0); };
   addEventListener('wheel', e => {
     if (e.ctrlKey || free(e.target) || !deep.classList.contains('live')) return;
     const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1); if (!dy) return;

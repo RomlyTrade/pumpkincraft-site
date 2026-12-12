@@ -115,6 +115,7 @@
   .deep.live .sea { display: block; }
   .deep.live .scene { background: none; pointer-events: none; }
   .tr-list { overscroll-behavior: contain; }
+  .mc-tip { position: fixed; z-index: 50; pointer-events: none; image-rendering: pixelated; display: none; }
   /* four sections, each a full screen: a small scroll glides to the next one and the dive plays in between (yacht-dive.js) */
   .deep.live main > section.block { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 24px 0; box-sizing: border-box; }
   .deep.live .scene .tr { pointer-events: auto; }
@@ -267,15 +268,19 @@ let book = null;
 /* ---- live trade menu in the hot tub scene, drawn like the Bedrock trade list ---- */
 (function () {
   const list = document.getElementById('tr-list'), thumb = document.getElementById('tr-thumb');
-  const icon = (src, n, alt) => '<span class="tr-ico"><img src="' + src + '" alt="' + esc(alt) + '" onerror="this.src=\'/assets/items/barrier.png\'">' + (n > 1 ? '<b>' + n + '</b>' : '') + '</span>';
+  const icon = (src, n, alt) => '<span class="tr-ico" data-tip="' + esc(alt) + '"><img src="' + src + '" alt="' + esc(alt) + '" onerror="this.src=\'/assets/items/barrier.png\'">' + (n > 1 ? '<b>' + n + '</b>' : '') + '</span>';
+  let names = {};
+  fetch('/assets/dive/names.json?v=1').then(r => r.json()).then(n => { names = n; load(); }).catch(() => {});
+  const title = s => s.replace(/\b\w/g, c => c.toUpperCase());
   const item = t => {
-    if (t.item === 'Paper' && !t.buys) return icon('/assets/mob-card.png', t.amount, 'Squid card');
-    return icon('/assets/items/' + t.item.toLowerCase().replace(/ /g, '_') + '.png', t.amount, t.item);
+    if (t.item === 'Paper' && !t.buys) return icon('/assets/mob-card.png', t.amount, 'Squid Card');
+    const id = t.item.toLowerCase().replace(/ /g, '_');
+    return icon('/assets/items/' + id + '.png', t.amount, names[id] || title(t.item));
   };
   const coins = v => {
     const g = Math.floor(v / 576), s = v % 576, out = [];
-    if (g) out.push(icon('/assets/coin-gold.png', g, 'Gold coin'));
-    if (s || !g) out.push(icon('/assets/coin-silver.png', s, 'Silver coin'));
+    if (g) out.push(icon('/assets/coin-gold.png', g, 'Gold Coin'));
+    if (s || !g) out.push(icon('/assets/coin-silver.png', s, 'Silver Coin'));
     return out.join('');
   };
   const money = v => { const g = Math.floor(v / 576), s = v % 576; return [g ? g + ' gold' : '', s || !g ? s + ' silver' : ''].filter(Boolean).join(' + '); };
@@ -292,7 +297,7 @@ let book = null;
       list.innerHTML = tr.map((t, i) => {
         const name = t.item === 'Paper' && !t.buys ? 'Squid card' : t.item;
         const tip = t.buys ? t.amount + ' ' + name + ' for ' + money(t.silver) : money(t.silver) + ' for ' + t.amount + ' ' + name;
-        return '<div class="tr-row' + (i === sel ? ' sel' : '') + (t.left === 0 ? ' out' : '') + '" data-i="' + i + '" title="' + esc(tip + (t.left === 0 ? ' (sold out)' : '')) + '">' +
+        return '<div class="tr-row' + (i === sel ? ' sel' : '') + (t.left === 0 ? ' out' : '') + '" data-i="' + i + '" aria-label="' + esc(tip + (t.left === 0 ? ' (sold out)' : '')) + '">' +
           '<span class="tr-in">' + (t.buys ? item(t) : coins(t.silver)) + '</span><span class="tr-arrow"></span>' +
           '<span class="tr-in">' + (t.buys ? coins(t.silver) : item(t)) + '</span></div>';
       }).join('');
@@ -313,6 +318,47 @@ let book = null;
     addEventListener('mousemove', move); addEventListener('mouseup', up);
   });
   load(); setInterval(load, 60000);
+
+  /* hovering an item shows its name in a Minecraft tooltip, drawn with the game's own font (assets/dive/ascii.png) */
+  const tip = document.createElement('canvas'); tip.className = 'mc-tip'; document.body.appendChild(tip);
+  const font = new Image(); font.src = '/assets/dive/ascii.png?v=1';
+  let glyphs = null, white = null, shade = null;
+  font.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.drawImage(font, 0, 0);
+    const a = x.getImageData(0, 0, 128, 128).data; glyphs = [];
+    for (let ch = 0; ch < 256; ch++) {   // each glyph is as wide as its last lit column, plus one for spacing
+      const gx = (ch % 16) * 8, gy = Math.floor(ch / 16) * 8; let w = 0;
+      for (let px = 0; px < 8; px++) for (let py = 0; py < 8; py++) if (a[((gy + py) * 128 + gx + px) * 4 + 3] > 0) w = px + 1;
+      glyphs[ch] = ch === 32 ? 4 : w + 1;
+    }
+    const tint = col => { const t = document.createElement('canvas'); t.width = t.height = 128; const g = t.getContext('2d'); g.drawImage(font, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 128, 128); return t; };
+    white = tint('#ffffff'); shade = tint('#3f3f3f');
+  };
+  function draw(text) {
+    const S = innerWidth >= 1200 ? 3 : 2, chars = [...text].map(c => c.charCodeAt(0) < 256 ? c.charCodeAt(0) : 63);
+    const w = chars.reduce((n, c) => n + glyphs[c], 0) - 1, h = 8, W = w + 8, H = h + 8;
+    tip.width = W * S; tip.height = H * S; tip.style.width = W * S + 'px'; tip.style.height = H * S + 'px';
+    const g = tip.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(S, S);
+    const bg = 'rgba(16,0,16,0.94)';   // the vanilla tooltip: near-black purple with a purple gradient frame
+    g.fillStyle = bg; g.fillRect(1, 0, W - 2, H); g.fillRect(0, 1, W, H - 2);
+    const grad = g.createLinearGradient(0, 1, 0, H - 1); grad.addColorStop(0, 'rgba(80,0,255,0.31)'); grad.addColorStop(1, 'rgba(40,0,127,0.31)');
+    g.fillStyle = grad; g.fillRect(1, 1, W - 2, 1); g.fillRect(1, H - 2, W - 2, 1); g.fillRect(1, 1, 1, H - 2); g.fillRect(W - 2, 1, 1, H - 2);
+    let x = 4;
+    for (const c of chars) {
+      const sx = (c % 16) * 8, sy = Math.floor(c / 16) * 8;
+      g.drawImage(shade, sx, sy, 8, 8, x + 1, 5, 8, 8); g.drawImage(white, sx, sy, 8, 8, x, 4, 8, 8); x += glyphs[c];
+    }
+  }
+  let on = null;
+  const place = e => { const r = tip.getBoundingClientRect(); let x = e.clientX + 14, y = e.clientY - r.height - 6; if (x + r.width > innerWidth - 4) x = e.clientX - r.width - 14; if (y < 4) y = e.clientY + 18; tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
+  list.addEventListener('mousemove', e => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t || !glyphs) { tip.style.display = 'none'; on = null; return; }
+    if (t !== on) { on = t; draw(t.dataset.tip); tip.style.display = 'block'; }
+    place(e);
+  });
+  list.addEventListener('mouseleave', () => { tip.style.display = 'none'; on = null; });
+  list.addEventListener('scroll', () => { tip.style.display = 'none'; on = null; });
 })();
 
 /* ---- Menachem's weekly buying budget (budget.json, written by the server every 5 minutes) ---- */
@@ -334,6 +380,6 @@ let book = null;
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script type="module" src="/assets/yacht-dive.js?v=7"></script>
+<script type="module" src="/assets/yacht-dive.js?v=8"></script>
 </body>
 </html>
