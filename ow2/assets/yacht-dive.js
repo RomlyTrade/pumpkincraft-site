@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const deep = document.querySelector('.deep'), cv = document.getElementById('dive');
 const STILL = /[?&]divestill/.test(location.search);   // test hook: no draw loop, frames on request
 
-const A = '/assets/dive/', VER = '?v=6';
+const A = '/assets/dive/', VER = '?v=7';
 const WL = 7.875;                 // water surface: the navy band sits on it
 const FLOOR = -11;                // sand level
 const END = new THREE.Vector3(-74, -6.2, 6);                    // where the camera settles
@@ -866,13 +866,13 @@ async function start() {
     // at the top the trade menu covers part of the screen, so the crew is framed in what is left of it
     const fov = (W < Hh ? 78 : 70) - 22 * o2; if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const shift = frameShift(); camera.setViewOffset(W, Hh, -shift[0] * o2, -shift[1] * o2, W, Hh);
-    const drift = Math.min(7, extra) * 0.4; pos.addScaledVector(VIEW, drift); look.addScaledVector(VIEW, drift); pos.y -= drift * 0.2;
+    const drift = Math.min(4, extra) * 1.6; pos.addScaledVector(VIEW, drift); look.addScaledVector(VIEW, drift); pos.y -= drift * 0.2;
     const bob = (Math.sin(sec * 0.9) * 0.05 + Math.sin(sec * 0.37) * 0.04) * (1 - o2 * 0.6); pos.y += bob; look.y += bob * 0.5;
     if (Math.abs(pos.y - WL) < 0.14) pos.y = WL + (pos.y > WL ? 0.14 : -0.14);   // never sit exactly in the surface
     camera.position.copy(pos); camera.lookAt(look);
   }
 
-  let W = 0, Hh = 0, tNow = -1, onScreen = true, raf = 0, last = 0, clock = 0;
+  let W = 0, Hh = 0, eNow = -1, tNow = -1, onScreen = true, raf = 0, last = 0, clock = 0;
   const gap = deep.querySelector('.dive-gap'), top = deep.querySelector('.scene'), menu = deep.querySelector('.tr');
   const frameShift = () => {   // how far to slide the picture so its middle lands in the space beside (or above) the trade menu
     if (!menu) return [0, 0];
@@ -886,16 +886,20 @@ async function start() {
     under.userData.specks.material.uniforms.uScale.value = renderer.getPixelRatio() * h / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   function progress() {
-    const r = deep.getBoundingClientRect(), vh = innerHeight, span = Math.min(top.offsetHeight, vh) + vh * 1.1, into = -r.top;
+    // the dive runs from the hot tub section to the first stat section; after that the camera drifts on over the reef
+    const r = deep.getBoundingClientRect(), vh = innerHeight, first = deep.querySelector('main > section.block');
+    const span = first ? Math.max(vh * 0.5, first.getBoundingClientRect().top - r.top) : vh, into = -r.top;
     return [Math.max(0, Math.min(1, into / span)), Math.max(0, (into - span) / vh), r.top < vh && r.bottom > 0];
   }
   function frame(dt) {
     size();
     const [target, extra, vis] = progress();
     if (!vis && !STILL) return;
-    tNow = tNow < 0 || STILL ? target : tNow + (target - tNow) * (1 - Math.exp(-dt * 7));
+    const k = 1 - Math.exp(-dt * 6);
+    tNow = tNow < 0 || STILL ? target : tNow + (target - tNow) * k;
+    eNow = eNow < 0 || STILL ? extra : eNow + (extra - eNow) * k;
     clock += dt; time.value = clock;
-    pose(tNow, extra, clock);
+    pose(tNow, eNow, clock);
     const sub = camera.position.y < WL;
     if (sub) {
       const d = Math.max(0, Math.min(1, (WL - camera.position.y) / 14));
@@ -922,10 +926,75 @@ async function start() {
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); deep.classList.remove('live'); });
 
   deep.classList.add('live');
+  sections();
   for (let i = 0; i < 40; i++) swim(0.05, i * 0.05);   // let the schools spread out before anyone looks
   if (STILL) window.__dive = { frame: (dt = 0.05, n = 1) => { for (let i = 0; i < n; i++) frame(dt); }, camera, scene, renderer, fish, puffs, squids,
     view: (p, l) => { camera.clearViewOffset(); camera.position.set(...p); camera.lookAt(...l); const sub = p[1] < WL; above.visible = !sub; under.visible = true; crew.visible = !sub; renderer.render(scene, camera); } };
   else wake();
+}
+
+/* ---------- four sections: the hot tub and trades, then each stat board. A small scroll in either direction glides
+   to the next one (the dive plays on the way); the trade list, the mob book and any board taller than the screen
+   still scroll normally. ---------- */
+function sections() {
+  const els = () => [...deep.querySelectorAll('.scene, main > section.block')];
+  const stops = () => els().map(e => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), h: e.offsetHeight }; });
+  const maxY = () => document.documentElement.scrollHeight - innerHeight;
+  const here = () => { const s = stops(); let i = 0; s.forEach((x, k) => { if (x.top <= scrollY + innerHeight * 0.5) i = k; }); return [i, s]; };
+  let busy = false, lock = 0, acc = 0, accT = 0, anim = 0, idle = 0;
+  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function go(i, fromBelow) {
+    const s = stops(); if (i < 0 || i >= s.length) return false;
+    const x = s[i], tall = x.h > innerHeight + 4;
+    const to = Math.max(0, Math.min(maxY(), fromBelow && tall ? x.top + x.h - innerHeight : x.top));
+    const from = scrollY, d = to - from; if (Math.abs(d) < 2) return false;
+    const dur = Math.min(1500, 850 + Math.abs(d) / innerHeight * 250), t0 = performance.now();
+    busy = true; cancelAnimationFrame(anim);
+    const step = now => { const k = Math.min(1, (now - t0) / dur); scrollTo(0, from + d * ease(k)); if (k < 1) anim = requestAnimationFrame(step); else { busy = false; lock = performance.now() + 450; } };
+    anim = requestAnimationFrame(step); return true;
+  }
+  // inside a board taller than the screen, let the page scroll until its edge is reached
+  const native = dir => { const [i, s] = here(), x = s[i]; if (x.h <= innerHeight + 4) return false; return dir > 0 ? scrollY + innerHeight < x.top + x.h - 2 : scrollY > x.top + 2; };
+  const free = t => t && t.closest && (t.closest('.tr-list') || t.closest('.book-wrap'));
+  const move = dir => { const [i] = here(); go(i + dir, dir < 0); };
+  addEventListener('wheel', e => {
+    if (e.ctrlKey || free(e.target) || !deep.classList.contains('live')) return;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1); if (!dy) return;
+    if (native(Math.sign(dy))) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (busy || now < lock) { if (!busy) lock = Math.min(now + 220, lock + 220); return; }   // swallow trackpad momentum after a glide
+    if (now - accT > 250) acc = 0; acc += dy; accT = now;
+    if (Math.abs(acc) >= 24) { acc = 0; move(Math.sign(dy)); }
+  }, { passive: false });
+  let ty = null;
+  addEventListener('touchstart', e => { ty = free(e.target) ? null : e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (ty === null || !deep.classList.contains('live')) return;
+    const dir = Math.sign(ty - e.touches[0].clientY); if (!dir || native(dir)) return;
+    e.preventDefault();
+  }, { passive: false });
+  addEventListener('touchend', e => {
+    if (ty === null) return; const dy = ty - e.changedTouches[0].clientY; ty = null;
+    if (Math.abs(dy) > 36 && !busy && !native(Math.sign(dy))) move(Math.sign(dy));
+  });
+  addEventListener('keydown', e => {
+    if (!deep.classList.contains('live') || e.target.closest('input, textarea, select, [contenteditable]') || !document.getElementById('book').hidden) return;
+    const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); go(e.key === 'Home' ? 0 : stops().length - 1, e.key === 'End'); return; }
+    if (!dir || native(dir)) return;
+    e.preventDefault(); if (!busy) move(dir);
+  });
+  // after dragging the scrollbar, settle on the nearest section
+  addEventListener('scroll', () => {
+    if (busy) return; clearTimeout(idle);
+    idle = setTimeout(() => {
+      if (busy || ty !== null) return; const [i, s] = here(), x = s[i];
+      if (x.h > innerHeight + 4 && scrollY >= x.top - 2 && scrollY + innerHeight <= x.top + x.h + 2) return;
+      let best = 0; s.forEach((y, k) => { if (Math.abs(y.top - scrollY) < Math.abs(s[best].top - scrollY)) best = k; });
+      go(best, false);
+    }, 220);
+  }, { passive: true });
 }
 
 if (deep && cv) start().catch(e => { deep.classList.remove('live'); console.warn('dive:', e); });
