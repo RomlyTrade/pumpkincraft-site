@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/ow2.css?v=11">
+<link rel="stylesheet" href="/assets/ow2.css?v=12">
 <style>.go-h2p{display:inline-block;margin-top:10px;font-family:'Press Start 2P',monospace;font-size:10px;color:var(--ink);text-decoration:none;border:2px solid var(--edge);padding:8px 10px}.go-h2p:hover{background:var(--panel-hi)}</style>
 <style>
 #live .boards{grid-template-columns:repeat(3,1fr)}
@@ -26,7 +26,7 @@
 </style>
 </head>
 <body>
-<canvas id="water" width="16" height="16"></canvas>
+<div class="island-bg" data-shots="/assets/bg/altis-1.jpg,/assets/bg/altis-2.jpg,/assets/bg/altis-3.jpg"></div>
 <div class="shade"></div>
 
 <main>
@@ -191,5 +191,6 @@ fetch('/data/shots.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
   document.getElementById('shots').hidden = false;
 }).catch(() => {});
 </script>
+<script src="/assets/island-bg.js?v=1"></script>
 </body>
 </html>

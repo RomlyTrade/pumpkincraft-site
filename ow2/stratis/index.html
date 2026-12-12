@@ -11,10 +11,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/ow2.css?v=11">
+<link rel="stylesheet" href="/assets/ow2.css?v=12">
 </head>
 <body>
-<canvas id="water" width="16" height="16"></canvas>
+<div class="island-bg" data-shots="/assets/bg/stratis-1.jpg,/assets/bg/stratis-2.jpg"></div>
 <div class="shade"></div>
 
 <main>
@@ -129,5 +129,6 @@ OW2.live().then(d => {
   document.getElementById('plots').innerHTML = '<tr><td colspan="5">Live data unavailable</td></tr>';
 });
 </script>
+<script src="/assets/island-bg.js?v=1"></script>
 </body>
 </html>

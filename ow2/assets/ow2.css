@@ -252,3 +252,12 @@ h2.cur-title { margin-top: 26px; }
 @keyframes trio-shake { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-3deg); } 40% { transform: rotate(3deg); } 60% { transform: rotate(-2deg); } 80% { transform: rotate(2deg); } }
 @media (max-width: 400px) { .trio a { transform: scale(0.85); } }
 .topbar:has(> .back:only-child) { justify-content: center; }
+
+/* island backgrounds: slow pans across shots of the island */
+.island-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #0a2a5c; }
+.island-bg .ib-layer { position: absolute; inset: -6%; background-size: cover; background-position: center; opacity: 0; transition: opacity 3s ease; }
+.island-bg .ib-layer.on { opacity: 1; }
+.island-bg .ib-layer.pan { animation: ibpan 26s linear forwards; }
+@keyframes ibpan { from { transform: scale(1.08) translateX(calc(var(--dir) * -3%)); } to { transform: scale(1.16) translateX(calc(var(--dir) * 3%)); } }
+.island-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(2, 10, 30, 0.35), rgba(2, 10, 30, 0.55)); }
+@media (prefers-reduced-motion: reduce) { .island-bg .ib-layer.pan { animation: none; } }
