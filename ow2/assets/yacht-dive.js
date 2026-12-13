@@ -923,11 +923,12 @@ async function start() {
   new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; wake(); }).observe(deep);
   document.addEventListener('visibilitychange', wake);
   addEventListener('resize', () => { size(); });
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); deep.classList.remove('live'); });
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); deep.classList.remove('live'); deep.classList.add('nogl'); });
 
-  deep.classList.add('live');
-  sections();
   for (let i = 0; i < 40; i++) swim(0.05, i * 0.05);   // let the schools spread out before anyone looks
+  deep.classList.add('live'); deep.classList.remove('nogl');
+  sections();
+  if (!STILL) frame(1 / 60);   // draw the first frame before the canvas is shown, so it fades in on the finished picture
   if (STILL) window.__dive = { frame: (dt = 0.05, n = 1) => { for (let i = 0; i < n; i++) frame(dt); }, camera, scene, renderer, fish, puffs, squids,
     view: (p, l) => { camera.clearViewOffset(); camera.position.set(...p); camera.lookAt(...l); const sub = p[1] < WL; above.visible = !sub; under.visible = true; crew.visible = !sub; renderer.render(scene, camera); } };
   else wake();
@@ -998,4 +999,4 @@ function sections() {
   }, { passive: true });
 }
 
-if (deep && cv) start().catch(e => { deep.classList.remove('live'); console.warn('dive:', e); });
+if (deep && cv) start().catch(e => { deep.classList.remove('live'); deep.classList.add('nogl'); console.warn('dive:', e); });
